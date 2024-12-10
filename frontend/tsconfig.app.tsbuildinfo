@@ -1,0 +1,1 @@
+{"root":["./src/app.tsx","./src/api.ts","./src/main.tsx","./src/vite-env.d.ts","./src/components/assignmentcard.tsx","./src/components/errormessage.tsx","./src/components/joinform.tsx","./src/components/participantlist.tsx","./src/pages/adminpage.tsx","./src/pages/assignmentpage.tsx","./src/pages/grouppage.tsx","./src/pages/homepage.tsx"],"version":"5.9.3"}
