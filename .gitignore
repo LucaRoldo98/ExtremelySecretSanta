@@ -1,0 +1,29 @@
+# Runtime state and secrets
+assignments.json
+.env
+.env.*
+!.env.example
+
+# Python bytecode and tooling
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# IDE and OS files
+.idea/
+.vscode/
+.DS_Store
+
+# Local logs
+*.log

@@ -1,124 +1,246 @@
-import random
-from telegram import Update
-from telegram.ext import ApplicationBuilder, CommandHandler, ContextTypes
+"""Telegram composition root and inbound adapter."""
 
-# Replace 'YOUR_TELEGRAM_BOT_TOKEN' with your actual bot token
-TOKEN = 'YOUR_TELEGRAM_BOT_TOKEN'
+from __future__ import annotations
 
-assignments = {}  # Stores the circular Secret Santa assignments
-participants = []  # Populates with group members
-started = False # Avoids shuffling the participants continuously, just does it once
+import os
+import logging
 
-async def fetch_group_members(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+from telegram import BotCommand as TelegramBotCommand, Update
+from telegram.ext import ApplicationBuilder, CommandHandler, ContextTypes, MessageHandler, filters
+
+from commands import BotCommand, MessageKey
+from domain import CircleAlreadySeen, User
+from service import SecretSantaService
+from storage import JsonSessionStore
+from telegram_adapter import TelegramMessageSender
+from user_messages import custom_messages_for
+
+TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN")
+ASSIGNMENTS_FILENAME = os.environ.get("ASSIGNMENTS_FILENAME", "assignments.json")
+SHOW_CIRCLE = os.environ.get("SHOW_CIRCLE", "false").lower() in {"1", "true", "yes"}
+LOG_LEVEL = os.environ.get("LOG_LEVEL", "INFO").upper()
+LOG_INCOMING_MESSAGES = os.environ.get("LOG_INCOMING_MESSAGES", "true").lower() in {"1", "true", "yes"}
+logging.basicConfig(level=getattr(logging, LOG_LEVEL, logging.INFO), format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+logger = logging.getLogger("secret_santa_bot")
+# Keep transport/framework chatter out of the console; application logs remain
+# available through the secret_santa_bot logger above.
+for noisy_logger in ("httpx", "httpcore", "telegram", "telegram.ext"):
+    logging.getLogger(noisy_logger).setLevel(logging.WARNING)
+
+
+def telegram_user(user) -> User:
+    return User(user.id, user.username, user.first_name, user.last_name, custom_messages_for(user.username))
+
+
+def chat_title(chat) -> str:
+    return getattr(chat, "title", None) or ""
+
+
+async def is_group_admin(update: Update, context: ContextTypes.DEFAULT_TYPE) -> bool:
     chat = update.effective_chat
-
-    # Ensure the command is issued in a group chat
-    if not chat or chat.type not in ["group", "supergroup"]:
+    user = update.effective_user
+    if not chat or chat.type not in {"group", "supergroup"}:
         await update.message.reply_text("This command can only be used in a group.")
+        return False
+    member = await context.bot.get_chat_member(chat.id, user.id)
+    if member.status not in {"administrator", "creator"}:
+        await update.message.reply_text("Only group administrators can use this command.")
+        return False
+    return True
+
+
+async def join_secret_santa(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    chat = update.effective_chat
+    if not chat or chat.type not in {"group", "supergroup"}:
+        await update.message.reply_text("Join from the group chat, not a private chat.")
         return
-
-    # Fetch chat members (requires bot to be admin)
-    bot = await context.bot.get_chat_member(chat.id, context.bot.id)
-    if bot.status not in ["administrator", "creator"]:
-        await update.message.reply_text("I need to be an admin to fetch group members.")
+    service: SecretSantaService = context.application.bot_data["service"]
+    logger.info("/join requested by user=%s in chat=%s", update.effective_user.id, chat.id)
+    try:
+        session = service.join(chat.id, telegram_user(update.effective_user), chat_title(chat))
+    except RuntimeError as exc:
+        logger.warning("/join rejected for user=%s in chat=%s: %s", update.effective_user.id, chat.id, exc)
+        await update.message.reply_text(str(exc))
         return
+    logger.info("User joined: user=%s chat=%s participant_count=%s", update.effective_user.id, chat.id, len(session.participants))
+    await update.message.reply_text(f"You joined the Secret Santa draw. Current participants: {len(session.participants)}.")
 
-    # Retrieve all group members
-    members = await context.bot.get_chat_administrators(chat.id)  # Await the coroutine
-    filtered_members = [member.user for member in members if not member.user.is_bot]
 
-    global participants
-    participants = filtered_members
-    
-    print("Members ", members)
-    members_list = "\n".join(
-        f"{p.username if p.username else p.first_name + " " + p.last_name if p.last_name else p.first_name}" for p in participants
+async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    await update.message.reply_text(
+        "Available commands:\n"
+        "/join — join the upcoming draw\n"
+        "/start_secret_santa — start the draw (admin)\n"
+        "/new_secret_santa — create a new draw (admin)\n"
+        "/participants — list registered users and IDs (admin)\n"
+        "/block_circle — block a historical circle (admin)\n"
+        "/get_secret_santa — receive your assignment\n"
+        "/show_circle on|off — control debug circle output (admin)\n"
+        "/help — show this help"
     )
-    await update.message.reply_text(f"Fetched {len(participants)} group members.\n" + members_list)
+
+
+async def log_incoming_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if not LOG_INCOMING_MESSAGES or not update.effective_message:
+        return
+    message = update.effective_message
+    user = update.effective_user
+    chat = update.effective_chat
+    text = message.text or message.caption or "<non-text message>"
+    logger.info("Incoming message: user=%s chat=%s type=%s text=%r", user.id if user else None, chat.id if chat else None, chat.type if chat else None, text)
 
 
 async def start_secret_santa(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    global started
-    if not started: 
-        chat = update.effective_chat
-
-        if not chat or chat.type not in ["group", "supergroup"]:
-            await update.message.reply_text("This command can only be used in a group.")
-            return
-
-        global participants, assignments
-
-        if not participants:
-            await update.message.reply_text("No participants found. Please fetch members first using /fetch_members.")
-            return
-
-        # Shuffle participants and create circular assignments
-        shuffled_participants = random.sample(participants, len(participants))
-        assignments = {shuffled_participants[i].id: shuffled_participants[(i + 1) % len(shuffled_participants)].id
-                    for i in range(len(shuffled_participants))}
-
-        started = True
-        await update.message.reply_text("Secret Santa assignments are done! Use command /get_secret_santa in this group or privately with the bot to receive your secret santa.")
-    else: 
-        await update.message.reply_text("Secret Santa assignments were already done! Quel che é fatto é fatto.")
-
-async def getSecretSanta(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    user = update.effective_user
-
-    if not assignments:
-        await update.message.reply_text("The Secret Santa hasn’t been started yet. Please ask the admin to run /start_secret_santa.")
+    if not await is_group_admin(update, context):
         return
+    service: SecretSantaService = context.application.bot_data["service"]
+    chat = update.effective_chat
+    logger.info("/start_secret_santa requested by user=%s in chat=%s", update.effective_user.id, chat.id)
+    session = service.get_session(chat.id, chat_title(chat))
+    if session.started:
+        await update.message.reply_text("Secret Santa assignments were already done! Use /new_secret_santa for a new draw.")
+        return
+    try:
+        session = service.start(chat.id, chat_title(chat))
+    except (CircleAlreadySeen, ValueError, RuntimeError) as exc:
+        logger.warning("Secret Santa start failed in chat=%s: %s", chat.id, exc)
+        await update.message.reply_text(str(exc))
+        return
+    logger.info("Secret Santa started: chat=%s participant_count=%s circle_hash=%s", chat.id, len(session.participants), session.circle.hash[:12])
+    await update.message.reply_text(f"Secret Santa assignments are done for {len(session.participants)} participants! Use /get_secret_santa privately with the bot.")
 
-    if user.id not in assignments:
+
+async def new_secret_santa(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if not await is_group_admin(update, context):
+        return
+    service: SecretSantaService = context.application.bot_data["service"]
+    chat = update.effective_chat
+    logger.info("/new_secret_santa requested by user=%s in chat=%s", update.effective_user.id, chat.id)
+    try:
+        session = service.start_new(chat.id, chat_title(chat))
+    except (CircleAlreadySeen, ValueError, RuntimeError) as exc:
+        logger.warning("New Secret Santa session failed in chat=%s: %s", chat.id, exc)
+        await update.message.reply_text(str(exc))
+        return
+    logger.info("New Secret Santa started: chat=%s participant_count=%s circle_hash=%s", chat.id, len(session.participants), session.circle.hash[:12])
+    await update.message.reply_text(f"A new Secret Santa circle has been created for {len(session.participants)} participants without repeating a previous circle.")
+
+
+async def block_circle(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if not await is_group_admin(update, context):
+        return
+    chat = update.effective_chat
+    service: SecretSantaService = context.application.bot_data["service"]
+    session = service.get_session(chat.id, chat_title(chat))
+    if session.started:
+        await update.message.reply_text("The draw has already started. Block the historical circle before /start_secret_santa.")
+        return
+    requested = [argument.lstrip("@") for argument in context.args]
+    if not requested:
+        await update.message.reply_text("Usage: /block_circle 337113480 2091097102 361957196 1056295931")
+        return
+    by_id = {str(participant.id): participant for participant in session.participants}
+    by_username = {participant.username.lower(): participant for participant in session.participants if participant.username}
+    users = [by_id.get(value) or by_username.get(value.lower()) for value in requested]
+    missing = [value for value, user in zip(requested, users) if user is None]
+    if missing:
+        await update.message.reply_text(f"These users have not joined or have no matching username: {', '.join(missing)}")
+        return
+    try:
+        session = service.block_circle(chat.id, users, chat_title(chat))
+    except ValueError as exc:
+        await update.message.reply_text(str(exc))
+        return
+    logger.info("Historical circle blocked: chat=%s circle_hash=%s", chat.id, session.history[-1].circle_hash[:12])
+    await update.message.reply_text("That historical circle has been saved and will not be used in future draws.")
+
+
+async def list_participants(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if not await is_group_admin(update, context):
+        return
+    service: SecretSantaService = context.application.bot_data["service"]
+    participants = service.participants(update.effective_chat.id, chat_title(update.effective_chat))
+    if not participants:
+        await update.message.reply_text("No one has joined yet. Ask participants to use /join.")
+        return
+    lines = [f"{user.id} — @{user.username}" if user.username else f"{user.id} — {user.display_name}" for user in participants]
+    await update.message.reply_text("Registered participants:\n" + "\n".join(lines))
+
+
+async def get_secret_santa(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    service: SecretSantaService = context.application.bot_data["service"]
+    user = update.effective_user
+    logger.info("/get_secret_santa requested by user=%s chat=%s", user.id, update.effective_chat.id)
+    session = service.get_session_for_user(user.id) if update.effective_chat.type == "private" else service.get_session(update.effective_chat.id)
+    if session is None or not session.started:
+        await update.message.reply_text("The Secret Santa hasn’t been started yet. Ask the group admin to run /start_secret_santa.")
+        return
+    if user.id not in session.circle.assignment_map:
         await update.message.reply_text("You are not a participant in this Secret Santa.")
         return
-
-    # Get the recipient assigned to the user
-    recipient_id = assignments[user.id]
-    recipient = next((p for p in participants if p.id == recipient_id), None)
-    
-    additionalText = ""
-    if user.username == "stoezz":
-        additionalText = "NON PUOI REGALARE UN PUTTO QUEST'ANNO"
-
-    if recipient:
-        secretSantaName = recipient.username if (recipient.username) else (recipient.first_name + " " + recipient.last_name if recipient.last_name else recipient.first_name)
-        await context.bot.send_message(
-            chat_id=user.id,
-            text=f"Ciao merdone {user.first_name}, Il tuo secret santa per quest'anno é quello stupido di {secretSantaName} 🎅!\n" + additionalText
-        )
-    else:
-        await context.bot.send_message(
-            chat_id=user.id,
-            text="Error finding your assigned recipient. Please contact the admin."
-        )
-        
-
-async def assignments_list(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    user = update.effective_user.username
-    if user != "poppas17":  # Change "YourAdminUsername" to your Telegram username
-        await update.message.reply_text("You are not authorized to view the assignments.")
+    try:
+        session = service.update_user(session.chat_id, telegram_user(user))
+        await service.deliver_assignment(session, user.id)
+    except ValueError as exc:
+        logger.warning("Assignment delivery failed for user=%s chat=%s: %s", user.id, session.chat_id, exc)
+        await update.message.reply_text(str(exc))
         return
+    logger.info("Assignment delivered privately: user=%s session_chat=%s message_key=%s", user.id, session.chat_id, MessageKey.GET_SECRET_SANTA.value)
 
-    assignment_text = "\n".join(
-        f"{p.username if p.username else p.first_name + " " + p.last_name} -> {next((r.username for r in participants if r.id == assignments[p.id]), 'Unknown')}"
-        for p in participants
-    )
-    await update.message.reply_text(f"Secret Santa Assignments:\n{assignment_text}")
 
-def main():
-    # Initialize bot application
-    app = ApplicationBuilder().token(TOKEN).build()
+async def show_circle(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if not await is_group_admin(update, context):
+        return
+    store: JsonSessionStore = context.application.bot_data["store"]
+    args = [argument.lower() for argument in context.args]
+    logger.info("/show_circle requested by user=%s in chat=%s args=%s", update.effective_user.id, update.effective_chat.id, args)
+    if not args:
+        await update.message.reply_text(f"showCircle is currently {'on' if store.show_circle else 'off'}. Use /show_circle on or /show_circle off.")
+        return
+    if args[0] not in {"on", "off"}:
+        await update.message.reply_text("Use /show_circle on or /show_circle off.")
+        return
+    store.set_show_circle(args[0] == "on")
+    session = context.application.bot_data["service"].get_session(update.effective_chat.id, chat_title(update.effective_chat))
+    store.save(session)
+    await update.message.reply_text(f"showCircle is now {'on' if store.show_circle else 'off'}.")
+    logger.info("showCircle changed: chat=%s enabled=%s", update.effective_chat.id, store.show_circle)
 
-    # Set up handlers
-    app.add_handler(CommandHandler("fetch_members", fetch_group_members))
-    app.add_handler(CommandHandler("start_secret_santa", start_secret_santa))
-    app.add_handler(CommandHandler("get_secret_santa", getSecretSanta))
-    app.add_handler(CommandHandler("assignments", assignments_list))
 
-    # Run the bot
+def main() -> None:
+    if not TOKEN:
+        raise RuntimeError("Set TELEGRAM_BOT_TOKEN before starting the bot.")
+    store = JsonSessionStore(ASSIGNMENTS_FILENAME, show_circle=SHOW_CIRCLE)
+    application = ApplicationBuilder().token(TOKEN).post_init(configure_bot_commands).build()
+    sender = TelegramMessageSender(application.bot)
+    service = SecretSantaService(store, sender)
+    application.bot_data.update({"store": store, "service": service})
+    logger.info("Starting Secret Santa bot: assignments_file=%s showCircle=%s log_level=%s", ASSIGNMENTS_FILENAME, SHOW_CIRCLE, LOG_LEVEL)
+    application.add_handler(MessageHandler(filters.ALL, log_incoming_message), group=-1)
+    application.add_handler(CommandHandler("help", help_command))
+    application.add_handler(CommandHandler(BotCommand.JOIN.value, join_secret_santa))
+    application.add_handler(CommandHandler(BotCommand.START.value, start_secret_santa))
+    application.add_handler(CommandHandler(BotCommand.NEW.value, new_secret_santa))
+    application.add_handler(CommandHandler(BotCommand.BLOCK_CIRCLE.value, block_circle))
+    application.add_handler(CommandHandler(BotCommand.PARTICIPANTS.value, list_participants))
+    application.add_handler(CommandHandler(BotCommand.GET.value, get_secret_santa))
+    application.add_handler(CommandHandler(BotCommand.SHOW_CIRCLE.value, show_circle))
     print("Bot is running...")
-    app.run_polling()
+    application.run_polling()
+
+
+async def configure_bot_commands(application) -> None:
+    await application.bot.set_my_commands([
+        TelegramBotCommand("help", "show available commands"),
+        TelegramBotCommand(BotCommand.JOIN.value, "join the upcoming draw"),
+        TelegramBotCommand(BotCommand.START.value, "start the draw (admin)"),
+        TelegramBotCommand(BotCommand.NEW.value, "create a new draw (admin)"),
+        TelegramBotCommand(BotCommand.PARTICIPANTS.value, "list participants (admin)"),
+        TelegramBotCommand(BotCommand.BLOCK_CIRCLE.value, "block a historical circle (admin)"),
+        TelegramBotCommand(BotCommand.GET.value, "receive your assignment"),
+        TelegramBotCommand(BotCommand.SHOW_CIRCLE.value, "toggle debug output (admin)"),
+    ])
+
 
 if __name__ == "__main__":
     main()

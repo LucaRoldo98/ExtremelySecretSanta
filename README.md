@@ -1,0 +1,32 @@
+# Secret Santa Bot
+
+The bot keeps its active sessions and previous circle hashes in `assignments.json`, so restarting the process does not lose the current draw. The circle hash is based on the canonical rotation of participant IDs: `1,2,3,4` and `3,4,1,2` are treated as the same circle.
+
+## Running
+
+```sh
+export TELEGRAM_BOT_TOKEN="..."
+python3 secretSantaBot.py
+```
+
+Optional settings:
+
+- `ASSIGNMENTS_FILENAME` changes the JSON path.
+- `SHOW_CIRCLE=true` adds `showCircle` with the actual participant order to the JSON for debugging. It is off by default.
+
+Commands:
+
+- `/join` registers yourself in the group’s upcoming draw.
+- `/start_secret_santa` (administrator only) locks participants and creates the first circle.
+- `/new_secret_santa` (administrator only) creates a new circle without repeating a previous circle.
+- `/block_circle poppas17 stoezz reik gabbe geggio` (administrator only) records a historical circle that must never be reused. Run it after everyone has joined and before starting the draw.
+- `/participants` (administrator only) lists registered Telegram IDs and usernames for seeding historical circles.
+- `/get_secret_santa` returns the assignment, including from a private chat.
+- `/show_circle on|off` (administrator only) changes debug output immediately while the bot is running.
+- `/help` lists the available commands. The same commands are also registered in Telegram's command menu.
+
+The bot cannot enumerate all regular Telegram group members, so registration through `/join` is intentional. The Telegram token should never be committed; rotate the old token if it was real, since it appeared in the previous source file.
+
+User records, including Telegram IDs, usernames, names, and custom command messages, are stored in the JSON file. User-specific assignment text is configured in `user_messages.py`; for example, `stoezz` receives `Niente putti quest anno` after `/get_secret_santa`. Historical circles can be seeded with either IDs or usernames, but IDs are preferred.
+
+Incoming message logging is enabled by default. Set `LOG_INCOMING_MESSAGES=false` to disable it; `LOG_LEVEL=DEBUG` or `LOG_LEVEL=WARNING` controls general log verbosity.
