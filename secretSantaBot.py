@@ -6,6 +6,7 @@ import os
 import logging
 
 from telegram import BotCommand as TelegramBotCommand, Update
+from telegram.error import TelegramError
 from telegram.ext import ApplicationBuilder, CommandHandler, ContextTypes, MessageHandler, filters
 
 from commands import BotCommand, MessageKey
@@ -135,13 +136,17 @@ async def block_circle(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
     if session.started:
         await update.message.reply_text("The draw has already started. Block the historical circle before /start_secret_santa.")
         return
-    requested = [argument.lstrip("@") for argument in context.args]
+    raw_requested = " ".join(context.args)
+    # IDs/usernames can be space-separated; display names with spaces can be
+    # supplied as comma-separated values.
+    requested = [value.strip().lstrip("@") for value in (raw_requested.split(",") if "," in raw_requested else context.args) if value.strip()]
     if not requested:
-        await update.message.reply_text("Usage: /block_circle 337113480 2091097102 361957196 1056295931")
+        await update.message.reply_text("Usage: /block_circle 337113480 1104982891 ... or /block_circle poppas17, Riccardo Carbone, ...")
         return
     by_id = {str(participant.id): participant for participant in session.participants}
     by_username = {participant.username.lower(): participant for participant in session.participants if participant.username}
-    users = [by_id.get(value) or by_username.get(value.lower()) for value in requested]
+    by_display_name = {" ".join(participant.display_name.split()).casefold(): participant for participant in session.participants}
+    users = [by_id.get(value) or by_username.get(value.lower()) or by_display_name.get(" ".join(value.split()).casefold()) for value in requested]
     missing = [value for value, user in zip(requested, users) if user is None]
     if missing:
         await update.message.reply_text(f"These users have not joined or have no matching username: {', '.join(missing)}")
@@ -172,9 +177,39 @@ async def get_secret_santa(update: Update, context: ContextTypes.DEFAULT_TYPE) -
     user = update.effective_user
     logger.info("/get_secret_santa requested by user=%s chat=%s", user.id, update.effective_chat.id)
     if update.effective_chat.type != "private":
-        await update.message.reply_text("Please use /get_secret_santa in a private chat with the bot.")
+        session = service.get_session(update.effective_chat.id, chat_title(update.effective_chat))
+        if session is None or not session.started:
+            await update.message.reply_text("The Secret Santa hasn’t been started yet.")
+            return
+        if user.id not in session.circle.assignment_map:
+            await update.message.reply_text("You are not a participant in this Secret Santa.")
+            return
+        try:
+            session = service.update_user(session.chat_id, telegram_user(user))
+            await service.deliver_assignment(session, user.id)
+        except TelegramError:
+            logger.warning("Could not send private assignment to user=%s; private chat may not be started", user.id)
+            await update.message.reply_text("Please start a private chat with me first, then use /get_secret_santa there.")
+            return
+        except ValueError as exc:
+            logger.warning("Assignment delivery failed for user=%s chat=%s: %s", user.id, session.chat_id, exc)
+            await update.message.reply_text(str(exc))
+            return
+        await update.message.reply_text("I sent your assignment in a private message.")
+        logger.info("Group assignment request delivered privately: user=%s session_chat=%s", user.id, session.chat_id)
         return
-    session = service.get_session_for_user(user.id)
+
+    sessions = service.get_sessions_for_user(user.id)
+    if context.args:
+        requested_group = " ".join(context.args).strip().casefold()
+        sessions = [
+            session for session in sessions
+            if requested_group == str(session.chat_id) or requested_group == " ".join(session.group.title.split()).casefold()
+        ]
+        if not sessions:
+            await update.message.reply_text("No active Secret Santa session matches that group title or ID.")
+            return
+    session = sessions[0] if sessions else None
     if session is None or not session.started:
         await update.message.reply_text("The Secret Santa hasn’t been started yet. Ask the group admin to run /start_secret_santa.")
         return
@@ -184,6 +219,10 @@ async def get_secret_santa(update: Update, context: ContextTypes.DEFAULT_TYPE) -
     try:
         session = service.update_user(session.chat_id, telegram_user(user))
         await service.deliver_assignment(session, user.id)
+    except TelegramError:
+        logger.warning("Could not send private assignment to user=%s", user.id)
+        await update.message.reply_text("I could not send the assignment. Please try again later.")
+        return
     except ValueError as exc:
         logger.warning("Assignment delivery failed for user=%s chat=%s: %s", user.id, session.chat_id, exc)
         await update.message.reply_text(str(exc))

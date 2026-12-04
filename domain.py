@@ -146,7 +146,7 @@ class Session:
             raise RuntimeError("The Secret Santa draw has already started.")
         users = tuple(users)
         circle = Circle(users)
-        if len(users) < 2 or {user.id for user in users} != {user.id for user in self.participants}:
+        if len(users) < 2 or len(users) != len(self.participants) or {user.id for user in users} != {user.id for user in self.participants}:
             raise ValueError("The blocked circle must contain every current participant exactly once.")
         if circle.hash not in {entry.circle_hash for entry in self.history}:
             entry = CircleHistory(circle.hash, tuple(user.id for user in users), users)

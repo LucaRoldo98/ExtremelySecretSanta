@@ -68,6 +68,11 @@ class PersistenceTests(unittest.TestCase):
             self.assertEqual(session.history[0].users, tuple(historical))
             self.assertNotEqual(service.start(42).circle.hash, Circle(tuple(historical)).hash)
 
+    def test_blocked_circle_requires_each_participant_exactly_once(self):
+        session = Session(Group(42), participants=list(USERS))
+        with self.assertRaises(ValueError):
+            session.block_circle([USERS[0], USERS[1], USERS[2], USERS[2]])
+
     def test_custom_user_message_is_persisted(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "assignments.json"
@@ -76,6 +81,17 @@ class PersistenceTests(unittest.TestCase):
             service.join(42, user)
             loaded = service.get_session(42).participants[0]
             self.assertEqual(loaded.additional_text("get_secret_santa"), "Niente putti quest anno")
+
+    def test_user_can_have_multiple_active_group_sessions(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "assignments.json"
+            service = SecretSantaService(JsonSessionStore(str(path)))
+            for chat_id in (42, 84):
+                for user in USERS:
+                    service.join(chat_id, user, f"Group {chat_id}")
+                service.start(chat_id)
+            sessions = service.get_sessions_for_user(USERS[0].id)
+            self.assertEqual({session.chat_id for session in sessions}, {42, 84})
 
     def test_join_after_start_is_rejected(self):
         session = Session(Group(42))

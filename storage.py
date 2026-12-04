@@ -68,10 +68,17 @@ class JsonSessionStore:
         temporary_path.replace(self.path)
 
     def find_by_user(self, user_id: int) -> Session | None:
+        sessions = self.find_all_by_user(user_id)
+        return sessions[0] if sessions else None
+
+    def find_all_by_user(self, user_id: int) -> list[Session]:
+        sessions = []
         for chat_id, raw in self._read().get("sessions", {}).items():
             if any(int(user.get("id")) == user_id for user in raw.get("participants", [])):
-                return self.load(int(chat_id))
-        return None
+                session = self.load(int(chat_id))
+                if session.started:
+                    sessions.append(session)
+        return sessions
 
     def _read(self) -> dict:
         if not self.path.exists():

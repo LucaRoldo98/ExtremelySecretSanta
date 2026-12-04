@@ -18,6 +18,10 @@ class SecretSantaService:
     def get_session_for_user(self, user_id: int) -> Session | None:
         return self.sessions.find_by_user(user_id)
 
+    def get_sessions_for_user(self, user_id: int) -> list[Session]:
+        finder = getattr(self.sessions, "find_all_by_user", None)
+        return finder(user_id) if finder else ([self.sessions.find_by_user(user_id)] if self.sessions.find_by_user(user_id) else [])
+
     def join(self, chat_id: int, user: User, title: str = "") -> Session:
         session = self.get_session(chat_id, title)
         session.join(user)
@@ -70,4 +74,5 @@ class SecretSantaService:
         if recipient is None:
             raise ValueError("Could not find the assigned recipient.")
         extra = "NON PUOI REGALARE UN PUTTO QUEST'ANNO" if user.username == "stoezz" else ""
-        await self.message_sender.send_private_text(user, f"Ciao merdone {user.first_name}, Il tuo Secret Santa per quest'anno é quello stupido di {recipient.display_name} 🎅!\n{extra}")
+        group_context = f'Per il gruppo "{session.group.title}", ' if session.group.title else ""
+        await self.message_sender.send_private_text(user, f"Ciao merdone {user.first_name}, {group_context}Il tuo Secret Santa per quest'anno é quello stupido di {recipient.display_name} 🎅!\n{extra}")
