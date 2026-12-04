@@ -171,7 +171,10 @@ async def get_secret_santa(update: Update, context: ContextTypes.DEFAULT_TYPE) -
     service: SecretSantaService = context.application.bot_data["service"]
     user = update.effective_user
     logger.info("/get_secret_santa requested by user=%s chat=%s", user.id, update.effective_chat.id)
-    session = service.get_session_for_user(user.id) if update.effective_chat.type == "private" else service.get_session(update.effective_chat.id)
+    if update.effective_chat.type != "private":
+        await update.message.reply_text("Please use /get_secret_santa in a private chat with the bot.")
+        return
+    session = service.get_session_for_user(user.id)
     if session is None or not session.started:
         await update.message.reply_text("The Secret Santa hasn’t been started yet. Ask the group admin to run /start_secret_santa.")
         return

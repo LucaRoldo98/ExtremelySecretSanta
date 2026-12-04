@@ -21,7 +21,7 @@ Commands:
 - `/new_secret_santa` (administrator only) creates a new circle without repeating a previous circle.
 - `/block_circle poppas17 stoezz reik gabbe geggio` (administrator only) records a historical circle that must never be reused. Run it after everyone has joined and before starting the draw.
 - `/participants` (administrator only) lists registered Telegram IDs and usernames for seeding historical circles.
-- `/get_secret_santa` returns the assignment, including from a private chat.
+- `/get_secret_santa` returns the assignment in a private chat only.
 - `/show_circle on|off` (administrator only) changes debug output immediately while the bot is running.
 - `/help` lists the available commands. The same commands are also registered in Telegram's command menu.
 
