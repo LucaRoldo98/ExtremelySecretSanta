@@ -1,0 +1,1 @@
+Run `alembic upgrade head` before starting the web app with a new database. If the database was created by the earlier `create_all()` implementation and already contains the expected tables, run `alembic stamp head` once instead; this records the current schema without recreating tables.

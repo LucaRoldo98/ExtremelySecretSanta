@@ -1,7 +1,7 @@
 import { useState } from "react";
 import ErrorMessage from "./ErrorMessage";
 
-export default function JoinForm({ onJoin, loading }) {
+export default function JoinForm({ onJoin, loading = false }: { onJoin: (name: string) => Promise<void>; loading?: boolean }) {
   const [name, setName] = useState("");
   const [error, setError] = useState("");
 

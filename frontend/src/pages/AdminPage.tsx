@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { api } from "../api";
+import type { Group } from "../api";
 import ErrorMessage from "../components/ErrorMessage";
 import ParticipantList from "../components/ParticipantList";
 
@@ -8,8 +9,8 @@ export default function AdminPage() {
   const { groupId } = useParams();
   const [searchParams] = useSearchParams();
   const token = searchParams.get("token") || "";
-  const [group, setGroup] = useState(null);
-  const [selected, setSelected] = useState([]);
+  const [group, setGroup] = useState<Group | null>(null);
+  const [selected, setSelected] = useState<number[]>([]);
   const [error, setError] = useState("");
   async function refresh() { try { setGroup(await api.getAdminGroup(groupId, token)); } catch (caught) { setError(caught.message); } }
   useEffect(() => { refresh(); }, [groupId, token]);

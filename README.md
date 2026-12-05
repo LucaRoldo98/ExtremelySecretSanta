@@ -37,7 +37,8 @@ Incoming message logging is enabled by default. Set `LOG_INCOMING_MESSAGES=false
 The React frontend lives in `frontend/` and the FastAPI backend is `web_app.py`. Run them locally in two terminals:
 
 ```sh
-python3 -m pip install -r requirements.txt
+python3 -m pip install -r requirements-dev.txt
+alembic upgrade head
 uvicorn web_app:app --reload
 ```
 
@@ -46,6 +47,18 @@ cd frontend
 npm install
 npm run dev
 ```
+
+The backend uses SQLAlchemy repositories and SQLite. `JsonSessionStore` remains available for the Telegram bot, while the web app uses `SqlAlchemySessionRepository` and `SqlAlchemyWebAccessRepository`. Alembic owns schema creation and upgrades; run the migration before starting the web app.
+
+If you already started an earlier version of the web app and the SQLite tables already exist, mark that existing schema as the initial migration once:
+
+```sh
+alembic stamp head
+```
+
+For a new database, use `alembic upgrade head` instead. Back up the SQLite file before stamping or upgrading it.
+
+The frontend is written in TypeScript, with typed API models and separate pages, components, and SCSS styling.
 
 Set `VITE_API_URL` for the frontend when the API is not running on `http://localhost:8000`. Set `SQLITE_FILENAME` for the backend; the default is `data/secretsanta.sqlite3`.
 

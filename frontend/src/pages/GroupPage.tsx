@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { api, loadParticipantAccess, saveParticipantAccess } from "../api";
+import type { Assignment, Group, ParticipantAccess } from "../api";
 import AssignmentCard from "../components/AssignmentCard";
 import ErrorMessage from "../components/ErrorMessage";
 import JoinForm from "../components/JoinForm";
@@ -10,9 +11,9 @@ export default function GroupPage() {
   const { groupId } = useParams();
   const [searchParams] = useSearchParams();
   const token = searchParams.get("token") || "";
-  const [group, setGroup] = useState(null);
-  const [access, setAccess] = useState(() => loadParticipantAccess(groupId));
-  const [assignment, setAssignment] = useState(null);
+  const [group, setGroup] = useState<Group | null>(null);
+  const [access, setAccess] = useState<ParticipantAccess | null>(() => loadParticipantAccess(groupId));
+  const [assignment, setAssignment] = useState<Assignment | null>(null);
   const [error, setError] = useState("");
 
   async function refresh() {

@@ -5,7 +5,7 @@ from __future__ import annotations
 from commands import MessageKey
 from domain import Session, User
 from ports import MessageSender
-from storage import SessionRepository
+from repositories import SessionRepository
 
 
 class SecretSantaService:

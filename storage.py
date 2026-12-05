@@ -6,16 +6,9 @@ import json
 import os
 from pathlib import Path
 import tempfile
-from typing import Protocol
-
 from domain import Group, Session
+from repositories import SessionRepository
 from session_codec import session_from_dict, session_to_dict
-
-
-class SessionRepository(Protocol):
-    def load(self, chat_id: int, title: str = "") -> Session: ...
-    def save(self, session: Session) -> None: ...
-    def find_by_user(self, user_id: int) -> Session | None: ...
 
 
 class JsonSessionStore:
