@@ -27,5 +27,5 @@ class Database:
         return self.session_factory()
 
     def create_tables(self) -> None:
-        from orm_models import ParticipantTokenRecord, SessionRecord, WebGroupRecord  # noqa: F401
+        from backend.models import orm  # noqa: F401
         Base.metadata.create_all(self.engine)

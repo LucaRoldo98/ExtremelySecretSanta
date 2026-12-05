@@ -24,6 +24,7 @@ export const api = {
   getAdminGroup: (id: string | undefined, token: string) => request<Group>(`/api/groups/${id}/admin?admin_token=${encodeURIComponent(token)}`),
   startGroup: (id: string | undefined, token: string) => request<{ status: string }>(`/api/groups/${id}/start`, { method: "POST", body: JSON.stringify({ admin_token: token }) }),
   blockPair: (id: string | undefined, token: string, userAId: number, userBId: number) => request<{ status: string }>(`/api/groups/${id}/block-pair`, { method: "POST", body: JSON.stringify({ admin_token: token, user_a_id: userAId, user_b_id: userBId }) }),
+  blockCircle: (id: string | undefined, token: string, userIds: number[]) => request<{ status: string }>(`/api/groups/${id}/block-circle`, { method: "POST", body: JSON.stringify({ admin_token: token, user_ids: userIds }) }),
 };
 
 export function saveParticipantAccess(groupId: string | undefined, access: ParticipantAccess) {

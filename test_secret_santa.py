@@ -4,9 +4,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from domain import Circle, Group, Session, User, create_new_circle
-from service import SecretSantaService
-from storage import JsonSessionStore
+from backend.application.service import SecretSantaService
+from backend.domain.models import Circle, Group, Session, User, create_new_circle
+from backend.repositories.storage import JsonSessionStore
 
 
 USERS = [User(i, f"user{i}", f"User {i}") for i in range(1, 5)]

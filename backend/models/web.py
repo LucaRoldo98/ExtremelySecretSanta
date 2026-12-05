@@ -27,6 +27,10 @@ class PairRequest(AdminRequest):
     user_b_id: int
 
 
+class BlockCircleRequest(AdminRequest):
+    user_ids: list[int] = Field(min_length=2)
+
+
 class ParticipantResponse(BaseModel):
     id: int
     name: str

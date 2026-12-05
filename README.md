@@ -48,17 +48,31 @@ npm install
 npm run dev
 ```
 
-The backend uses SQLAlchemy repositories and SQLite. `JsonSessionStore` remains available for the Telegram bot, while the web app uses `SqlAlchemySessionRepository` and `SqlAlchemyWebAccessRepository`. Alembic owns schema creation and upgrades; run the migration before starting the web app.
+The backend uses SQLAlchemy repositories and SQLite. `JsonSessionStore` remains available for the Telegram bot, while the web app uses `SqlAlchemySessionRepository` and `SqlAlchemyWebAccessRepository`. The SQLite session state is normalized into relational tables for users, participants, circles, history, confirmations, blocked pairs, and custom messages. Alembic owns schema creation and upgrades; run the migration before starting the web app.
 
-If you already started an earlier version of the web app and the SQLite tables already exist, mark that existing schema as the initial migration once:
+If you already started an earlier version of the web app and the SQLite tables already exist, mark that existing schema as the initial migration once, then apply the normalization migration:
 
 ```sh
-alembic stamp head
+alembic stamp 0001_initial
+alembic upgrade head
 ```
 
-For a new database, use `alembic upgrade head` instead. Back up the SQLite file before stamping or upgrading it.
+For a new database, use `alembic upgrade head` instead. The normalization migration intentionally replaces the old JSON `sessions.payload` table, so back up the SQLite file before upgrading it.
 
 The frontend is written in TypeScript, with typed API models and separate pages, components, and SCSS styling.
+
+Backend layout:
+
+```text
+backend/
+  domain/       business entities and rules
+  application/  use cases, ports, and command definitions
+  models/       SQLAlchemy ORM models and HTTP schemas
+  repositories/ JSON/SQLite persistence implementations
+  adapters/
+    telegram/   Telegram bot and message sender
+    web/        FastAPI application
+```
 
 Set `VITE_API_URL` for the frontend when the API is not running on `http://localhost:8000`. Set `SQLITE_FILENAME` for the backend; the default is `data/secretsanta.sqlite3`.
 

@@ -6,9 +6,9 @@ import json
 import os
 from pathlib import Path
 import tempfile
-from domain import Group, Session
-from repositories import SessionRepository
-from session_codec import session_from_dict, session_to_dict
+from backend.domain.models import Group, Session
+from backend.repositories.repositories import SessionRepository
+from backend.repositories.session_codec import session_from_dict, session_to_dict
 
 
 class JsonSessionStore:

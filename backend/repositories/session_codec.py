@@ -1,6 +1,6 @@
 """Serialization boundary for domain sessions."""
 
-from domain import BlockedPair, Circle, CircleHistory, Group, Session, User
+from backend.domain.models import BlockedPair, Circle, CircleHistory, Group, Session, User
 
 
 def session_from_dict(chat_id: int, raw: dict, title: str = "") -> Session:

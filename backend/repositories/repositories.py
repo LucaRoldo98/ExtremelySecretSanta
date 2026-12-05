@@ -5,7 +5,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Protocol
 
-from domain import Session
+from backend.domain.models import Session
+
+
+class DuplicateGroupName(ValueError):
+    """Raised when a web group title is already in use."""
 
 
 class SessionRepository(Protocol):

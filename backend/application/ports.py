@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Protocol
 
-from domain import User
+from backend.domain.models import User
 
 
 class MessageSender(Protocol):

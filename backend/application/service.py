@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from commands import MessageKey
-from domain import Session, User
-from ports import MessageSender
-from repositories import SessionRepository
+from backend.application.commands import MessageKey
+from backend.application.ports import MessageSender
+from backend.domain.models import Session, User
+from backend.repositories.repositories import SessionRepository
 
 
 class SecretSantaService:

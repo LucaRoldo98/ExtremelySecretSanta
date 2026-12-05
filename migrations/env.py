@@ -5,8 +5,8 @@ from pathlib import Path
 from alembic import context
 from sqlalchemy import engine_from_config, pool
 
-from database import Base
-import orm_models  # noqa: F401
+from backend.repositories.database import Base
+import backend.models.orm  # noqa: F401
 
 config = context.config
 if config.config_file_name is not None:

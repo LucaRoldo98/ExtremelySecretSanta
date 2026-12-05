@@ -1,6 +1,6 @@
 """Outbound Telegram adapter."""
 
-from domain import User
+from backend.domain.models import User
 
 
 class TelegramMessageSender:
