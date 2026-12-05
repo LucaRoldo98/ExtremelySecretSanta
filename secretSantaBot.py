@@ -37,6 +37,16 @@ def chat_title(chat) -> str:
     return getattr(chat, "title", None) or ""
 
 
+def resolve_participants(session, arguments: list[str]) -> tuple[list[str], list[User | None]]:
+    raw = " ".join(arguments)
+    requested = [value.strip().lstrip("@") for value in (raw.split(",") if "," in raw else arguments) if value.strip()]
+    by_id = {str(participant.id): participant for participant in session.participants}
+    by_username = {participant.username.lower(): participant for participant in session.participants if participant.username}
+    by_display_name = {" ".join(participant.display_name.split()).casefold(): participant for participant in session.participants}
+    users = [by_id.get(value) or by_username.get(value.lower()) or by_display_name.get(" ".join(value.split()).casefold()) for value in requested]
+    return requested, users
+
+
 async def is_group_admin(update: Update, context: ContextTypes.DEFAULT_TYPE) -> bool:
     chat = update.effective_chat
     user = update.effective_user
@@ -75,6 +85,7 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
         "/new_secret_santa — create a new draw (admin)\n"
         "/participants — list registered users and IDs (admin)\n"
         "/block_circle — block a historical circle (admin)\n"
+        "/block_pair — prevent two users gifting to each other (admin)\n"
         "/get_secret_santa — receive your assignment\n"
         "/show_circle on|off — control debug circle output (admin)\n"
         "/help — show this help"
@@ -136,17 +147,10 @@ async def block_circle(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
     if session.started:
         await update.message.reply_text("The draw has already started. Block the historical circle before /start_secret_santa.")
         return
-    raw_requested = " ".join(context.args)
-    # IDs/usernames can be space-separated; display names with spaces can be
-    # supplied as comma-separated values.
-    requested = [value.strip().lstrip("@") for value in (raw_requested.split(",") if "," in raw_requested else context.args) if value.strip()]
+    requested, users = resolve_participants(session, context.args)
     if not requested:
         await update.message.reply_text("Usage: /block_circle 337113480 1104982891 ... or /block_circle poppas17, Riccardo Carbone, ...")
         return
-    by_id = {str(participant.id): participant for participant in session.participants}
-    by_username = {participant.username.lower(): participant for participant in session.participants if participant.username}
-    by_display_name = {" ".join(participant.display_name.split()).casefold(): participant for participant in session.participants}
-    users = [by_id.get(value) or by_username.get(value.lower()) or by_display_name.get(" ".join(value.split()).casefold()) for value in requested]
     missing = [value for value, user in zip(requested, users) if user is None]
     if missing:
         await update.message.reply_text(f"These users have not joined or have no matching username: {', '.join(missing)}")
@@ -158,6 +162,28 @@ async def block_circle(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
         return
     logger.info("Historical circle blocked: chat=%s circle_hash=%s", chat.id, session.history[-1].circle_hash[:12])
     await update.message.reply_text("That historical circle has been saved and will not be used in future draws.")
+
+
+async def block_pair(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if not await is_group_admin(update, context):
+        return
+    chat = update.effective_chat
+    service: SecretSantaService = context.application.bot_data["service"]
+    session = service.get_session(chat.id, chat_title(chat))
+    if session.started:
+        await update.message.reply_text("The draw has already started. Block pairs before /start_secret_santa.")
+        return
+    requested, users = resolve_participants(session, context.args)
+    if len(requested) != 2 or any(user is None for user in users):
+        await update.message.reply_text("Usage: /block_pair user_id user_id (IDs, usernames, or display names)")
+        return
+    try:
+        session = service.block_pair(chat.id, users[0], users[1], chat_title(chat))
+    except ValueError as exc:
+        await update.message.reply_text(str(exc))
+        return
+    logger.info("Blocked pair: chat=%s users=%s", chat.id, requested)
+    await update.message.reply_text(f"Blocked {users[0].display_name} and {users[1].display_name} from gifting to each other.")
 
 
 async def list_participants(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -264,6 +290,7 @@ def main() -> None:
     application.add_handler(CommandHandler(BotCommand.START.value, start_secret_santa))
     application.add_handler(CommandHandler(BotCommand.NEW.value, new_secret_santa))
     application.add_handler(CommandHandler(BotCommand.BLOCK_CIRCLE.value, block_circle))
+    application.add_handler(CommandHandler(BotCommand.BLOCK_PAIR.value, block_pair))
     application.add_handler(CommandHandler(BotCommand.PARTICIPANTS.value, list_participants))
     application.add_handler(CommandHandler(BotCommand.GET.value, get_secret_santa))
     application.add_handler(CommandHandler(BotCommand.SHOW_CIRCLE.value, show_circle))
@@ -279,6 +306,7 @@ async def configure_bot_commands(application) -> None:
         TelegramBotCommand(BotCommand.NEW.value, "create a new draw (admin)"),
         TelegramBotCommand(BotCommand.PARTICIPANTS.value, "list participants (admin)"),
         TelegramBotCommand(BotCommand.BLOCK_CIRCLE.value, "block a historical circle (admin)"),
+        TelegramBotCommand(BotCommand.BLOCK_PAIR.value, "block a gifting pair (admin)"),
         TelegramBotCommand(BotCommand.GET.value, "receive your assignment"),
         TelegramBotCommand(BotCommand.SHOW_CIRCLE.value, "toggle debug output (admin)"),
     ])

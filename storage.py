@@ -8,7 +8,7 @@ from pathlib import Path
 import tempfile
 from typing import Protocol
 
-from domain import Circle, CircleHistory, Group, Session, User
+from domain import BlockedPair, Circle, CircleHistory, Group, Session, User
 
 
 class SessionRepository(Protocol):
@@ -42,7 +42,8 @@ class JsonSessionStore:
         circle = Circle(tuple(by_id[user_id] for user_id in order)) if order else None
         history = [CircleHistory(item["hash"], tuple(item.get("participant_ids", [])), tuple(User.from_dict(user) for user in item.get("users", [])), item.get("created_at", "")) for item in raw.get("history", [])]
         history += [CircleHistory(value, tuple(), ()) for value in raw.get("previous_circle_hashes", []) if value not in {item.circle_hash for item in history}]
-        return Session(Group(chat_id, raw.get("group", {}).get("title", title)), participants, circle, {int(k): v for k, v in raw.get("confirmations", {}).items()}, history, raw.get("created_at", ""))
+        blocked_pairs = [BlockedPair(int(pair[0]), int(pair[1])) for pair in raw.get("blocked_pairs", []) if len(pair) == 2]
+        return Session(Group(chat_id, raw.get("group", {}).get("title", title)), participants, circle, {int(k): v for k, v in raw.get("confirmations", {}).items()}, history, raw.get("created_at", ""), blocked_pairs)
 
     def save(self, session: Session) -> None:
         data = self._read()
@@ -54,6 +55,7 @@ class JsonSessionStore:
             "confirmations": {str(k): v for k, v in session.confirmations.items()},
             "history": [entry.to_dict() for entry in session.history],
             "created_at": session.created_at,
+            "blocked_pairs": [pair.to_dict() for pair in session.blocked_pairs],
         }
         if self.show_circle and session.circle:
             raw["showCircle"] = [user.id for user in session.circle.users]

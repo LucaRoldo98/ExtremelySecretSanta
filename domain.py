@@ -58,6 +58,19 @@ class Assignment:
 
 
 @dataclass(frozen=True)
+class BlockedPair:
+    user_a_id: int
+    user_b_id: int
+
+    @property
+    def key(self) -> frozenset[int]:
+        return frozenset((self.user_a_id, self.user_b_id))
+
+    def to_dict(self) -> list[int]:
+        return [self.user_a_id, self.user_b_id]
+
+
+@dataclass(frozen=True)
 class Circle:
     users: tuple[User, ...]
 
@@ -94,14 +107,15 @@ class CircleAlreadySeen(Exception):
     pass
 
 
-def create_new_circle(users: Iterable[User], previous_hashes: set[str], rng: random.Random | None = None) -> Circle:
+def create_new_circle(users: Iterable[User], previous_hashes: set[str], rng: random.Random | None = None, blocked_pairs: Iterable[BlockedPair] = ()) -> Circle:
     users = tuple(users)
     if len(users) < 2:
         raise ValueError("At least two participants must join before the draw can start.")
     rng = rng or random.SystemRandom()
+    blocked_keys = {pair.key for pair in blocked_pairs}
     for _ in range(max(100, len(users) * len(users) * 10)):
         circle = Circle(tuple(rng.sample(users, len(users))))
-        if circle.hash not in previous_hashes:
+        if circle.hash not in previous_hashes and not any(frozenset((assignment.giver_id, assignment.recipient_id)) in blocked_keys for assignment in circle.assignments):
             return circle
     raise CircleAlreadySeen("All attempted Secret Santa circles have already been used.")
 
@@ -114,6 +128,7 @@ class Session:
     confirmations: dict[int, str] = field(default_factory=dict)
     history: list[CircleHistory] = field(default_factory=list)
     created_at: str = field(default_factory=now)
+    blocked_pairs: list[BlockedPair] = field(default_factory=list)
 
     @property
     def chat_id(self) -> int:
@@ -136,7 +151,7 @@ class Session:
     def start(self, rng: random.Random | None = None) -> Circle:
         if self.started:
             raise RuntimeError("This Secret Santa session has already started.")
-        circle = create_new_circle(self.participants, {entry.circle_hash for entry in self.history}, rng)
+        circle = create_new_circle(self.participants, {entry.circle_hash for entry in self.history}, rng, self.blocked_pairs)
         self.circle = circle
         self.history.append(CircleHistory(circle.hash, tuple(user.id for user in circle.users), circle.users))
         return circle
@@ -154,7 +169,18 @@ class Session:
             return entry
         return next(entry for entry in self.history if entry.circle_hash == circle.hash)
 
+    def block_pair(self, user_a: User, user_b: User) -> BlockedPair:
+        if self.started:
+            raise RuntimeError("The Secret Santa draw has already started.")
+        participant_ids = {user.id for user in self.participants}
+        if user_a.id == user_b.id or user_a.id not in participant_ids or user_b.id not in participant_ids:
+            raise ValueError("Both blocked users must be different registered participants.")
+        pair = BlockedPair(user_a.id, user_b.id)
+        if pair.key not in {existing.key for existing in self.blocked_pairs}:
+            self.blocked_pairs.append(pair)
+        return pair
+
     def new_session(self) -> "Session":
         # Carry the previous roster forward; members can still use /join to add
         # themselves before the administrator starts the next draw.
-        return Session(self.group, participants=list(self.participants), history=list(self.history))
+        return Session(self.group, participants=list(self.participants), history=list(self.history), blocked_pairs=list(self.blocked_pairs))

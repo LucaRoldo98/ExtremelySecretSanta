@@ -64,6 +64,7 @@ class PersistenceTests(unittest.TestCase):
                 service.join(42, user)
             historical = [USERS[2], USERS[0], USERS[1], USERS[3]]
             service.block_circle(42, historical)
+            service.block_circle(42, historical)
             session = service.get_session(42)
             self.assertEqual(session.history[0].users, tuple(historical))
             self.assertNotEqual(service.start(42).circle.hash, Circle(tuple(historical)).hash)
@@ -72,6 +73,20 @@ class PersistenceTests(unittest.TestCase):
         session = Session(Group(42), participants=list(USERS))
         with self.assertRaises(ValueError):
             session.block_circle([USERS[0], USERS[1], USERS[2], USERS[2]])
+
+    def test_blocked_pair_is_forbidden_in_both_directions(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "assignments.json"
+            service = SecretSantaService(JsonSessionStore(str(path)))
+            for user in USERS:
+                service.join(42, user)
+            service.block_pair(42, USERS[0], USERS[1])
+            session = service.start(42)
+            assignments = session.circle.assignment_map
+            self.assertNotEqual(assignments[USERS[0].id], USERS[1].id)
+            self.assertNotEqual(assignments[USERS[1].id], USERS[0].id)
+            reloaded = service.get_session(42)
+            self.assertEqual(len(reloaded.blocked_pairs), 1)
 
     def test_custom_user_message_is_persisted(self):
         with tempfile.TemporaryDirectory() as directory:

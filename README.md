@@ -20,6 +20,7 @@ Commands:
 - `/start_secret_santa` (administrator only) locks participants and creates the first circle.
 - `/new_secret_santa` (administrator only) creates a new circle without repeating a previous circle.
 - `/block_circle 337113480 1104982891 ...` (administrator only) records a historical circle that must never be reused. IDs are safest; usernames and comma-separated display names such as `Riccardo Carbone` are also accepted. Run it after everyone has joined and before starting the draw.
+- `/block_pair user_id user_id` (administrator only) prevents two participants from gifting to each other in either direction. IDs, usernames, and display names are accepted.
 - `/participants` (administrator only) lists registered Telegram IDs and usernames for seeding historical circles.
 - `/get_secret_santa` can be used in a group; the assignment is sent privately and the group only receives a generic confirmation. It also works in private chat. In private chat, optionally provide a group title or ID; without one, the first active session is used.
 - `/show_circle on|off` (administrator only) changes debug output immediately while the bot is running.

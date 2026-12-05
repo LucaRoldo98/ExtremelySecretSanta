@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from commands import MessageKey
 from domain import Session, User
 from ports import MessageSender
 from storage import SessionRepository
@@ -46,6 +47,12 @@ class SecretSantaService:
         self.sessions.save(session)
         return session
 
+    def block_pair(self, chat_id: int, user_a: User, user_b: User, title: str = "") -> Session:
+        session = self.get_session(chat_id, title)
+        session.block_pair(user_a, user_b)
+        self.sessions.save(session)
+        return session
+
     def update_user(self, chat_id: int, user: User) -> Session:
         session = self.get_session(chat_id)
         session.participants = [user if participant.id == user.id else participant for participant in session.participants]
@@ -73,6 +80,7 @@ class SecretSantaService:
         recipient = next((participant for participant in session.participants if participant.id == recipient_id), None)
         if recipient is None:
             raise ValueError("Could not find the assigned recipient.")
-        extra = "NON PUOI REGALARE UN PUTTO QUEST'ANNO" if user.username == "stoezz" else ""
-        group_context = f'Per il gruppo "{session.group.title}", ' if session.group.title else ""
-        await self.message_sender.send_private_text(user, f"Ciao merdone {user.first_name}, {group_context}Il tuo Secret Santa per quest'anno é quello stupido di {recipient.display_name} 🎅!\n{extra}")
+        group_context = f' for the group "{session.group.title}"' if session.group.title else ""
+        extra = user.additional_text(MessageKey.GET_SECRET_SANTA.value)
+        suffix = f"\n{extra}" if extra else ""
+        await self.message_sender.send_private_text(user, f"Your Secret Santa assignment{group_context} is: {recipient.display_name}. 🎁{suffix}")
