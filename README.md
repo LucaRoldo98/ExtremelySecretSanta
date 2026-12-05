@@ -31,3 +31,29 @@ The bot cannot enumerate all regular Telegram group members, so registration thr
 User records, including Telegram IDs, usernames, names, and custom command messages, are stored in the JSON file. User-specific assignment text is configured in `user_messages.py`; for example, `stoezz` receives `Niente putti quest anno` after `/get_secret_santa`. Historical circles can be seeded with either IDs or usernames, but IDs are preferred.
 
 Incoming message logging is enabled by default. Set `LOG_INCOMING_MESSAGES=false` to disable it; `LOG_LEVEL=DEBUG` or `LOG_LEVEL=WARNING` controls general log verbosity.
+
+## Web application
+
+The React frontend lives in `frontend/` and the FastAPI backend is `web_app.py`. Run them locally in two terminals:
+
+```sh
+python3 -m pip install -r requirements.txt
+uvicorn web_app:app --reload
+```
+
+```sh
+cd frontend
+npm install
+npm run dev
+```
+
+Set `VITE_API_URL` for the frontend when the API is not running on `http://localhost:8000`. Set `SQLITE_FILENAME` for the backend; the default is `data/secretsanta.sqlite3`.
+
+For deployment, connect the GitHub repository to a host such as Render. Deploy the backend as a Python web service with:
+
+```text
+Build command: pip install -r requirements.txt
+Start command: uvicorn web_app:app --host 0.0.0.0 --port $PORT
+```
+
+Deploy `frontend/` as a static site with `npm install && npm run build` and publish `dist`. Set the frontend's `VITE_API_URL` to the backend URL and the backend's `CORS_ORIGINS` to the frontend URL. Attach persistent storage and set `SQLITE_FILENAME=/var/data/secretsanta.sqlite3`; otherwise SQLite data will disappear during redeploys.

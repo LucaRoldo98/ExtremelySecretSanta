@@ -1,0 +1,41 @@
+$color-ink: #23322d;
+$color-muted: #68736d;
+$color-background: #f5f2ea;
+$color-surface: #fffdf8;
+$color-surface-muted: #eef0e9;
+$color-border: #ded9cc;
+$color-border-strong: #cfc8ba;
+$color-accent: #d76645;
+$color-accent-dark: #b94d31;
+$color-success: #eaf0e8;
+$color-error: #a52e2e;
+
+$space-1: 0.35rem;
+$space-2: 0.5rem;
+$space-3: 0.65rem;
+$space-4: 0.8rem;
+$space-5: 1rem;
+$space-6: 1.2rem;
+$space-7: 1.5rem;
+$space-8: 2rem;
+$space-9: 3rem;
+$space-10: 4rem;
+
+$font-family-base: Inter, ui-sans-serif, system-ui, sans-serif;
+$font-size-body: 1rem;
+$font-size-small: 0.75rem;
+$font-size-lead: 1.1rem;
+$font-size-heading: clamp(2.4rem, 7vw, 4.8rem);
+$font-size-page-heading: clamp(2.4rem, 7vw, 4rem);
+$line-height-base: 1.5;
+$line-height-heading: 0.98;
+$letter-spacing-heading: -0.06em;
+
+$radius-small: 0.6rem;
+$radius-medium: 1rem;
+$radius-large: 1.2rem;
+$radius-pill: 999px;
+
+$shadow-panel: 0 12px 30px rgba(79, 67, 45, 0.08);
+$content-width: 1100px;
+$content-width-narrow: 720px;

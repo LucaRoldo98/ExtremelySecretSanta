@@ -27,3 +27,8 @@ ENV/
 
 # Local logs
 *.log
+
+# Web build/runtime files
+node_modules/
+frontend/dist/
+data/
