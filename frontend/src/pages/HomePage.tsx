@@ -21,11 +21,11 @@ export default function HomePage() {
   return (
     <div className="page narrow">
       <section className="hero">
-        <span className="eyebrow">A calmer way to draw</span>
+        <span className="eyebrow">Draw with all your friends and family</span>
         <h1>Secret Santa 🎅</h1>
         <p>
           Create a private group, invite your friends, and let the draw take
-          care of itself.
+          care of itself, without anyone missing out on it just to organise.
         </p>
       </section>
       <section className="panel">
