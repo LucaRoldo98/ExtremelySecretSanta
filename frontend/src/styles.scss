@@ -32,7 +32,9 @@ button,
   color: white;
   cursor: pointer;
   text-decoration: none;
-  transition: opacity 160ms ease, transform 160ms ease;
+  transition:
+    opacity 160ms ease,
+    transform 160ms ease;
 
   &:hover:not(:disabled) {
     transform: translateY(-1px);

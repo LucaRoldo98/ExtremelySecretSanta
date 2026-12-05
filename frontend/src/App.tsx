@@ -8,13 +8,18 @@ export default function App() {
   return (
     <div className="app-shell">
       <header className="site-header">
-        <Link className="brand" to="/">Secret Santa</Link>
+        <Link className="brand" to="/">
+          Secret Santa
+        </Link>
       </header>
       <main>
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/groups/:groupId" element={<GroupPage />} />
-          <Route path="/groups/:groupId/assignment" element={<AssignmentPage />} />
+          <Route
+            path="/groups/:groupId/assignment"
+            element={<AssignmentPage />}
+          />
           <Route path="/admin/:groupId" element={<AdminPage />} />
         </Routes>
       </main>

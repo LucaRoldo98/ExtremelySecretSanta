@@ -1,6 +1,10 @@
 import type { Assignment } from "../api";
 
-export default function AssignmentCard({ assignment }: { assignment: Assignment }) {
+export default function AssignmentCard({
+  assignment,
+}: {
+  assignment: Assignment;
+}) {
   return (
     <section className="assignment-card">
       <span className="eyebrow">Your assignment</span>
