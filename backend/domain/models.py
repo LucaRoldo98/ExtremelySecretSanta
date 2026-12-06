@@ -98,9 +98,22 @@ class CircleHistory:
     participant_ids: tuple[int, ...]
     users: tuple[User, ...] = ()
     created_at: str = field(default_factory=now)
+    label: str = ""
+    draw_date: str | None = None
+
+    @property
+    def display_label(self) -> str:
+        if self.label:
+            return self.label
+        date_value = self.draw_date or self.created_at
+        try:
+            date = datetime.fromisoformat(date_value).date()
+            return f"Secret Santa {date.strftime('%d, %m, %y')}"
+        except ValueError:
+            return "Secret Santa"
 
     def to_dict(self) -> dict:
-        return {"hash": self.circle_hash, "participant_ids": list(self.participant_ids), "users": [user.to_dict() for user in self.users], "created_at": self.created_at}
+        return {"hash": self.circle_hash, "participant_ids": list(self.participant_ids), "users": [user.to_dict() for user in self.users], "created_at": self.created_at, "label": self.display_label, "draw_date": self.draw_date}
 
 
 class CircleAlreadySeen(Exception):
@@ -169,7 +182,7 @@ class Session:
         self.history.append(CircleHistory(circle.hash, tuple(user.id for user in circle.users), circle.users))
         return circle
 
-    def block_circle(self, users: Iterable[User]) -> CircleHistory:
+    def block_circle(self, users: Iterable[User], label: str | None = None, draw_date: str | None = None) -> CircleHistory:
         if self.started:
             raise RuntimeError("The Secret Santa draw has already started.")
         users = tuple(users)
@@ -177,7 +190,15 @@ class Session:
         if len(users) < 2 or len(users) != len(self.participants) or {user.id for user in users} != {user.id for user in self.participants}:
             raise ValueError("The blocked circle must contain every current participant exactly once.")
         if circle.hash not in {entry.circle_hash for entry in self.history}:
-            entry = CircleHistory(circle.hash, tuple(user.id for user in users), users)
+            created_at = now()
+            entry = CircleHistory(
+                circle.hash,
+                tuple(user.id for user in users),
+                users,
+                created_at,
+                label.strip() if label and label.strip() else "",
+                draw_date,
+            )
             self.history.append(entry)
             return entry
         return next(entry for entry in self.history if entry.circle_hash == circle.hash)

@@ -43,6 +43,8 @@ class CircleHistoryRecord(Base):
     session_id: Mapped[int] = mapped_column(ForeignKey("sessions.chat_id"), nullable=False)
     circle_hash: Mapped[str] = mapped_column(String(64), nullable=False)
     created_at: Mapped[str] = mapped_column(String(64), nullable=False)
+    label: Mapped[str] = mapped_column(String(150), nullable=False, default="")
+    draw_date: Mapped[str | None] = mapped_column(String(32), nullable=True)
 
 
 class CircleHistoryParticipantRecord(Base):

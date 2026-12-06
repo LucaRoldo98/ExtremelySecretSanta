@@ -91,6 +91,8 @@ This invalidates the previous invite URL and prints a new one. Participants who 
 
 Blocked pairs can be unblocked from the admin page while the group is still open. Pair constraints become immutable once the draw starts.
 
+Blocked circles retain their ordered participants, hash, label, and original draw date. If no custom label is supplied, the default is `Secret Santa DD, MM, YY`.
+
 For quick local frontend testing, create an open group with four dummy participants:
 
 ```sh

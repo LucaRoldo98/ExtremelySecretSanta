@@ -1,42 +1,52 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
-import { api } from "../api";
 import type { Group } from "../api";
 import ErrorMessage from "../components/ErrorMessage";
 import UserIdTable from "../components/UserIdTable";
 import CopyButton from "../components/CopyButton";
+import Modal from "../components/Modal";
+import NotificationToast from "../components/NotificationToast";
+import BlockCircleModal from "../components/BlockCircleModal";
 import { getStatusLabel } from "../status";
+import {
+  useAdminGroup,
+  useBlockCircle,
+  useBlockPair,
+  useRemoveParticipant,
+  useRotateInviteToken,
+  useStartGroup,
+  useUnblockPair,
+} from "../hooks";
 
 export default function AdminPage() {
   const { groupId } = useParams();
   const [searchParams] = useSearchParams();
   const token = searchParams.get("token") || "";
-  const [group, setGroup] = useState<Group | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
+  const [isPairModalOpen, setIsPairModalOpen] = useState(false);
+  const [isCircleModalOpen, setIsCircleModalOpen] = useState(false);
   const [error, setError] = useState("");
   const [feedback, setFeedback] = useState("");
   const [inviteUrl, setInviteUrl] = useState("");
-  async function refresh() {
-    try {
-      setGroup(await api.getAdminGroup(groupId, token));
-    } catch (caught) {
-      setError(caught.message);
-    }
-  }
-  useEffect(() => {
-    refresh();
-  }, [groupId, token]);
+  const groupQuery = useAdminGroup(groupId, token);
+  const startGroup = useStartGroup(groupId, token);
+  const rotateInviteToken = useRotateInviteToken(groupId, token);
+  const blockPairMutation = useBlockPair(groupId, token);
+  const unblockPairMutation = useUnblockPair(groupId, token);
+  const blockCircleMutation = useBlockCircle(groupId, token);
+  const removeParticipantMutation = useRemoveParticipant(groupId, token);
+  const group: Group | null = groupQuery.data || null;
   async function start() {
     try {
-      await api.startGroup(groupId, token);
-      await refresh();
+      await startGroup.mutateAsync();
+      setFeedback("The draw has started and assignments are ready.");
     } catch (caught) {
       setError(caught.message);
     }
   }
   async function generateInviteLink() {
     try {
-      const { invite_token } = await api.rotateInviteToken(groupId, token);
+      const { invite_token } = await rotateInviteToken.mutateAsync();
       setInviteUrl(
         `${window.location.origin}/groups/${groupId}?token=${invite_token}`,
       );
@@ -47,35 +57,44 @@ export default function AdminPage() {
   async function blockPair() {
     if (selected.length !== 2) return;
     try {
-      await api.blockPair(groupId, token, selected[0], selected[1]);
+      const response = await blockPairMutation.mutateAsync({
+        firstId: selected[0],
+        secondId: selected[1],
+      });
       const selectedNames = selected.map(
-        (id) => group?.participants.find((participant) => participant.id === id)?.name || id,
+        (id) =>
+          group?.participants.find((participant) => participant.id === id)
+            ?.name || id,
       );
       setSelected([]);
-      setFeedback(`${selectedNames[0]} and ${selectedNames[1]} are now blocked from gifting to each other.`);
-      await refresh();
+      setFeedback(
+        response.message ||
+          `${selectedNames[0]} and ${selectedNames[1]} are now blocked from gifting to each other.`,
+      );
     } catch (caught) {
       setError(caught.message);
     }
   }
-  async function blockCircle() {
+  async function blockCircle(
+    orderedIds: string[],
+    label: string,
+    drawDate: string,
+  ) {
     try {
-      await api.blockCircle(
-        groupId,
-        token,
-        group.participants.map((participant) => participant.id),
-      );
-      setFeedback("The displayed circle order has been blocked.");
-      await refresh();
+      const response = await blockCircleMutation.mutateAsync({
+        orderedIds,
+        label: label || undefined,
+        drawDate: drawDate || undefined,
+      });
+      setFeedback(response.message || "The circle was added to the blocked history.");
     } catch (caught) {
       setError(caught.message);
     }
   }
   async function unblockPair(firstId: string, secondId: string) {
     try {
-      await api.unblockPair(groupId, token, firstId, secondId);
+      await unblockPairMutation.mutateAsync({ firstId, secondId });
       setFeedback("The blocked pair has been removed.");
-      await refresh();
     } catch (caught) {
       setError(caught.message);
     }
@@ -83,9 +102,8 @@ export default function AdminPage() {
   async function removeParticipant(participantId: string, name: string) {
     if (!window.confirm(`Remove ${name} so they can join again?`)) return;
     try {
-      await api.removeParticipant(groupId, token, participantId);
+      await removeParticipantMutation.mutateAsync(participantId);
       setSelected((current) => current.filter((id) => id !== participantId));
-      await refresh();
     } catch (caught) {
       setError(caught.message);
     }
@@ -100,7 +118,9 @@ export default function AdminPage() {
   if (!group)
     return (
       <div className="page narrow">
-        <ErrorMessage message={error || "Loading admin page…"} />
+        <ErrorMessage
+          message={error || groupQuery.error?.message || "Loading admin page…"}
+        />
       </div>
     );
   return (
@@ -109,7 +129,10 @@ export default function AdminPage() {
         <span className="eyebrow">Admin</span>
         <h1>{group.title}</h1>
         <p>
-          Status: <span className={`status-badge status-${group.status}`}>{getStatusLabel(group.status)}</span>
+          Status:{" "}
+          <span className={`status-badge status-${group.status}`}>
+            {getStatusLabel(group.status)}
+          </span>
         </p>
       </section>
       <section className="panel">
@@ -118,7 +141,8 @@ export default function AdminPage() {
           participants={group.participants}
           onRemove={
             group.status === "open"
-              ? (participant) => removeParticipant(participant.id, participant.name)
+              ? (participant) =>
+                  removeParticipant(participant.id, participant.name)
               : undefined
           }
         />
@@ -128,70 +152,31 @@ export default function AdminPage() {
           </button>
           <button
             className="secondary"
-            onClick={blockPair}
-            disabled={selected.length !== 2 || group.status === "active"}
+            onClick={() => setIsPairModalOpen(true)}
+            disabled={group.status === "active"}
           >
-            🎁 Block selected pair
+            🎁 Block pair
           </button>
           <button
             className="secondary"
-            onClick={blockCircle}
+            onClick={() => setIsCircleModalOpen(true)}
             disabled={
               group.participants.length < 2 || group.status === "active"
             }
           >
-            ✨ Block displayed circle order
+            ✨ Block circle
           </button>
         </div>
         <p className="help-text">
-          The circle is recorded in the participant order shown above.
+          Want to avoid repeating past-year configurations? Arrange the circle
+          yourself and keep it out of future draws.
         </p>
-        {group.blocked_pairs && group.blocked_pairs.length > 0 && (
-          <div className="blocked-pairs">
-            <h3>Blocked pairs</h3>
-            <ul>
-              {group.blocked_pairs.map(([firstId, secondId]) => {
-                const first = group.participants.find((participant) => participant.id === firstId);
-                const second = group.participants.find((participant) => participant.id === secondId);
-                return (
-                  <li key={`${firstId}-${secondId}`}>
-                    <span className="blocked-pair-names">
-                      {first?.name || firstId} <span aria-hidden="true">↔</span>{" "}
-                      {second?.name || secondId}
-                    </span>
-                    {group.status === "open" && (
-                      <button
-                        className="table-action-button"
-                        type="button"
-                        onClick={() => unblockPair(firstId, secondId)}
-                      >
-                        Unblock
-                      </button>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        )}
-        <div className="select-list">
-          {group.participants.map((participant) => (
-            <label key={participant.id}>
-              <input
-                type="checkbox"
-                checked={selected.includes(participant.id)}
-                onChange={() => toggle(participant.id)}
-                disabled={group.status === "active"}
-              />
-              {participant.name}
-            </label>
-          ))}
-        </div>
       </section>
       <section className="panel invite-panel">
         <h2>Participant invite</h2>
         <p className="help-text">
-          Generate a fresh invite link to share. Generating a new link invalidates the previous one.
+          Generate a fresh invite link to share. Generating a new link
+          invalidates the previous one.
         </p>
         <button className="secondary" onClick={generateInviteLink}>
           🔗 Generate invite link
@@ -203,8 +188,88 @@ export default function AdminPage() {
           </div>
         )}
       </section>
-      {feedback && <p className="action-feedback">✓ {feedback}</p>}
-      <ErrorMessage message={error} />
+      <NotificationToast
+        message={feedback}
+        tone="success"
+        onDismiss={() => setFeedback("")}
+      />
+      <NotificationToast
+        message={error}
+        tone="error"
+        onDismiss={() => setError("")}
+      />
+      <Modal
+        isOpen={isPairModalOpen}
+        title="Block a gifting pair"
+        onClose={() => setIsPairModalOpen(false)}
+      >
+        <p className="help-text">
+          Select exactly two participants. The restriction works in both
+          directions.
+        </p>
+        <div className="blocked-pairs modal-blocked-pairs">
+          <h3>Already blocked pairs</h3>
+          {group.blocked_pairs && group.blocked_pairs.length > 0 ? (
+            <ul>
+              {group.blocked_pairs.map(([firstId, secondId]) => {
+                const first = group.participants.find(
+                  (participant) => participant.id === firstId,
+                );
+                const second = group.participants.find(
+                  (participant) => participant.id === secondId,
+                );
+                return (
+                  <li key={`${firstId}-${secondId}`}>
+                    <span className="blocked-pair-names">
+                      {first?.name || firstId} <span aria-hidden="true">↔</span>{" "}
+                      {second?.name || secondId}
+                    </span>
+                    <button
+                      className="table-action-button"
+                      type="button"
+                      onClick={() => unblockPair(firstId, secondId)}
+                    >
+                      Unblock
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className="help-text">No pairs are blocked yet.</p>
+          )}
+        </div>
+        <div className="select-list modal-select-list">
+          {group.participants.map((participant) => (
+            <label key={participant.id}>
+              <input
+                type="checkbox"
+                checked={selected.includes(participant.id)}
+                onChange={() => toggle(participant.id)}
+              />
+              {participant.name}
+            </label>
+          ))}
+        </div>
+        <div className="modal-actions">
+          <button
+            type="button"
+            onClick={blockPair}
+            disabled={selected.length !== 2}
+          >
+            Block selected pair
+          </button>
+        </div>
+      </Modal>
+      <BlockCircleModal
+        isOpen={isCircleModalOpen}
+        participants={group.participants}
+        blockedCircles={group.blocked_circles || []}
+        onClose={() => setIsCircleModalOpen(false)}
+        onSubmit={(orderedIds, label, drawDate) =>
+          blockCircle(orderedIds, label, drawDate)
+        }
+      />
     </div>
   );
 }

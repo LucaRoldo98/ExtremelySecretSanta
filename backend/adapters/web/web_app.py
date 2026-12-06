@@ -17,6 +17,7 @@ from backend.models.web import (
     AdminGroupResponse,
     AdminRequest,
     AssignmentResponse,
+    BlockedCircleResponse,
     BlockCircleRequest,
     CreateGroupRequest,
     CreateGroupResponse,
@@ -118,7 +119,7 @@ def join_group(group_id: int, request: JoinRequest) -> ParticipantAccessResponse
     return ParticipantAccessResponse(participant_id=str(user.id), participant_token=participant_token, name=user.display_name)
 
 
-@app.delete("/api/groups/{group_id}/participants/{participant_id}", response_model=StatusResponse)
+@app.delete("/api/groups/{group_id}/participants/{participant_id}", response_model=StatusResponse, response_model_exclude_none=True)
 def remove_participant(group_id: int, participant_id: int, request: AdminRequest) -> StatusResponse:
     require_token(group_id, request.admin_token, "admin")
     group = group_or_404(group_id)
@@ -163,12 +164,26 @@ def get_assignment(group_id: int, participant_id: int, participant_token: str = 
 def admin_group(group_id: int, admin_token: str = Query(...)) -> AdminGroupResponse:
     require_token(group_id, admin_token, "admin")
     session = service.get_session(group_id, group_or_404(group_id).title)
+    blocked_history = session.history[:-1] if session.circle else session.history
     return AdminGroupResponse(
         group_id=group_id,
         title=session.group.title,
         status=session.status.value,
         participants=[{"id": str(user.id), "name": user.display_name} for user in session.participants],
         blocked_pairs=[[str(user_id) for user_id in pair.to_dict()] for pair in session.blocked_pairs],
+        blocked_circles=[
+            BlockedCircleResponse(
+                circle_hash=history.circle_hash,
+                created_at=history.created_at,
+                label=history.display_label,
+                draw_date=history.draw_date,
+                participants=[
+                    {"id": str(user.id), "name": user.display_name}
+                    for user in history.users
+                ],
+            )
+            for history in blocked_history
+        ],
     )
 
 
@@ -182,7 +197,7 @@ def rotate_invite_token(group_id: int, request: AdminRequest) -> InviteTokenResp
     return InviteTokenResponse(invite_token=token)
 
 
-@app.post("/api/groups/{group_id}/block-pair", response_model=StatusResponse)
+@app.post("/api/groups/{group_id}/block-pair", response_model=StatusResponse, response_model_exclude_none=True)
 def block_pair(group_id: int, request: PairRequest) -> StatusResponse:
     require_token(group_id, request.admin_token, "admin")
     session = service.get_session(group_id, group_or_404(group_id).title)
@@ -195,14 +210,26 @@ def block_pair(group_id: int, request: PairRequest) -> StatusResponse:
     user_b = next((user for user in session.participants if user.id == user_b_id), None)
     if user_a is None or user_b is None:
         raise HTTPException(status_code=404, detail="Both participants must exist")
+    already_blocked = any(
+        pair.key == frozenset((user_a_id, user_b_id))
+        for pair in session.blocked_pairs
+    )
     try:
         service.block_pair(group_id, user_a, user_b, session.group.title)
     except (ValueError, RuntimeError) as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
-    return StatusResponse(status="blocked")
+    if already_blocked:
+        return StatusResponse(
+            status="already_blocked",
+            message="That pair was already blocked.",
+        )
+    return StatusResponse(
+        status="blocked",
+        message="The pair was blocked successfully.",
+    )
 
 
-@app.delete("/api/groups/{group_id}/block-pair/{user_a_id}/{user_b_id}", response_model=StatusResponse)
+@app.delete("/api/groups/{group_id}/block-pair/{user_a_id}/{user_b_id}", response_model=StatusResponse, response_model_exclude_none=True)
 def unblock_pair(group_id: int, user_a_id: str, user_b_id: str, request: AdminRequest) -> StatusResponse:
     require_token(group_id, request.admin_token, "admin")
     group = group_or_404(group_id)
@@ -220,7 +247,7 @@ def unblock_pair(group_id: int, user_a_id: str, user_b_id: str, request: AdminRe
     return StatusResponse(status="unblocked")
 
 
-@app.post("/api/groups/{group_id}/block-circle", response_model=StatusResponse)
+@app.post("/api/groups/{group_id}/block-circle", response_model=StatusResponse, response_model_exclude_none=True)
 def block_circle(group_id: int, request: BlockCircleRequest) -> StatusResponse:
     require_token(group_id, request.admin_token, "admin")
     session = service.get_session(group_id, group_or_404(group_id).title)
@@ -232,7 +259,16 @@ def block_circle(group_id: int, request: BlockCircleRequest) -> StatusResponse:
     if len(set(user_ids)) != len(user_ids) or set(user_ids) != set(users_by_id):
         raise HTTPException(status_code=400, detail="The blocked circle must contain every participant exactly once, in gifting order.")
     try:
-        service.block_circle(group_id, [users_by_id[user_id] for user_id in user_ids], session.group.title)
+        service.block_circle(
+            group_id,
+            [users_by_id[user_id] for user_id in user_ids],
+            session.group.title,
+            request.label,
+            request.draw_date,
+        )
     except (ValueError, RuntimeError) as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
-    return StatusResponse(status="blocked")
+    return StatusResponse(
+        status="blocked",
+        message="The circle was added to the blocked history.",
+    )

@@ -58,7 +58,16 @@ class SqlAlchemySessionRepository(SessionRepository):
                     .where(CircleHistoryParticipantRecord.history_id == history_row.id)
                     .order_by(CircleHistoryParticipantRecord.position)
                 ).all()
-                history.append(CircleHistory(history_row.circle_hash, tuple(history_ids), tuple(users[user_id] for user_id in history_ids), history_row.created_at))
+                history.append(
+                    CircleHistory(
+                        history_row.circle_hash,
+                        tuple(history_ids),
+                        tuple(users[user_id] for user_id in history_ids),
+                        history_row.created_at,
+                        history_row.label,
+                        history_row.draw_date,
+                    )
+                )
 
             confirmations = {
                 row.user_id: row.text
@@ -98,7 +107,13 @@ class SqlAlchemySessionRepository(SessionRepository):
             if session.circle:
                 db.add_all(CurrentCircleParticipantRecord(session_id=session.chat_id, position=position, user_id=user.id) for position, user in enumerate(session.circle.users))
             for history in session.history:
-                history_record = CircleHistoryRecord(session_id=session.chat_id, circle_hash=history.circle_hash, created_at=history.created_at)
+                history_record = CircleHistoryRecord(
+                    session_id=session.chat_id,
+                    circle_hash=history.circle_hash,
+                    created_at=history.created_at,
+                    label=history.display_label,
+                    draw_date=history.draw_date,
+                )
                 db.add(history_record)
                 db.flush()
                 db.add_all(

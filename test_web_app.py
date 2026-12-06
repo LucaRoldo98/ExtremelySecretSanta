@@ -93,7 +93,10 @@ def test_block_pair_is_visible_and_applies_to_the_draw(client: TestClient):
     )
 
     assert blocked.status_code == 200
-    assert blocked.json() == {"status": "blocked"}
+    assert blocked.json() == {
+        "status": "blocked",
+        "message": "The pair was blocked successfully.",
+    }
 
     admin = client.get(
         f"/api/groups/{group['group_id']}/admin",
@@ -141,7 +144,10 @@ def test_block_circle_requires_all_participants_and_prevents_that_circle(client:
         json={"admin_token": group["admin_token"], "user_ids": participant_ids},
     )
     assert blocked.status_code == 200
-    assert blocked.json() == {"status": "blocked"}
+    assert blocked.json() == {
+        "status": "blocked",
+        "message": "The circle was added to the blocked history.",
+    }
 
     started = client.post(
         f"/api/groups/{group['group_id']}/start",
@@ -274,3 +280,25 @@ def test_admin_can_unblock_pair_before_draw(client: TestClient):
         params={"admin_token": group["admin_token"]},
     )
     assert admin.json()["blocked_pairs"] == []
+
+
+def test_blocking_same_pair_twice_returns_already_blocked(client: TestClient):
+    group = create_group(client)
+    participants = [join_group(client, group, name) for name in ("Alice", "Bob", "Cara")]
+    pair = {
+        "admin_token": group["admin_token"],
+        "user_a_id": participants[0]["participant_id"],
+        "user_b_id": participants[1]["participant_id"],
+    }
+
+    first = client.post(f"/api/groups/{group['group_id']}/block-pair", json=pair)
+    second = client.post(f"/api/groups/{group['group_id']}/block-pair", json=pair)
+
+    assert first.json() == {
+        "status": "blocked",
+        "message": "The pair was blocked successfully.",
+    }
+    assert second.json() == {
+        "status": "already_blocked",
+        "message": "That pair was already blocked.",
+    }

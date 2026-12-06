@@ -1,60 +1,42 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { api, loadParticipantAccess, saveParticipantAccess } from "../api";
-import type { Assignment, Group, ParticipantAccess } from "../api";
+import { loadParticipantAccess, saveParticipantAccess } from "../api";
+import type { ParticipantAccess } from "../api";
 import AssignmentCard from "../components/AssignmentCard";
 import ErrorMessage from "../components/ErrorMessage";
 import JoinForm from "../components/JoinForm";
 import ParticipantList from "../components/ParticipantList";
 import { getStatusLabel } from "../status";
+import { useAssignment, useGroup, useJoinGroup } from "../hooks";
 
 export default function GroupPage() {
   const { groupId } = useParams();
   const [searchParams] = useSearchParams();
   const token = searchParams.get("token") || "";
-  const [group, setGroup] = useState<Group | null>(null);
   const [access, setAccess] = useState<ParticipantAccess | null>(() =>
     loadParticipantAccess(groupId),
   );
-  const [assignment, setAssignment] = useState<Assignment | null>(null);
-  const [error, setError] = useState("");
-
-  async function refresh() {
-    try {
-      setGroup(await api.getGroup(groupId, token));
-    } catch (caught) {
-      setError(caught.message);
-    }
-  }
-  useEffect(() => {
-    refresh();
-  }, [groupId, token]);
+  const groupQuery = useGroup(groupId, token);
+  const joinGroup = useJoinGroup(groupId, token);
+  const assignmentQuery = useAssignment(groupId, access);
+  const group = groupQuery.data;
 
   async function join(name) {
-    const joined = await api.joinGroup(groupId, token, name);
+    const joined = await joinGroup.mutateAsync(name);
     saveParticipantAccess(groupId, joined);
     setAccess(joined);
-    await refresh();
   }
 
   async function getAssignment() {
-    try {
-      setAssignment(
-        await api.getAssignment(
-          groupId,
-          access.participant_id,
-          access.participant_token,
-        ),
-      );
-    } catch (caught) {
-      setError(caught.message);
-    }
+    await assignmentQuery.refetch();
   }
 
   if (!group)
     return (
       <div className="page narrow">
-        <ErrorMessage message={error || "Loading group…"} />
+        <ErrorMessage
+          message={groupQuery.error?.message || joinGroup.error?.message || "Loading group…"}
+        />
       </div>
     );
   return (
@@ -76,7 +58,7 @@ export default function GroupPage() {
       {!access && group.status === "open" && (
         <section className="panel">
           <h2>Join the group</h2>
-          <JoinForm onJoin={join} />
+          <JoinForm onJoin={join} loading={joinGroup.isPending} />
         </section>
       )}
       {access && (
@@ -85,10 +67,10 @@ export default function GroupPage() {
           <button onClick={getAssignment} disabled={group.status !== "active"}>
             🎁 Show my assignment
           </button>
-          {assignment && <AssignmentCard assignment={assignment} />}
+          {assignmentQuery.data && <AssignmentCard assignment={assignmentQuery.data} />}
         </section>
       )}
-      <ErrorMessage message={error} />
+      <ErrorMessage message={assignmentQuery.error?.message || ""} />
       <Link to="/">Create another group</Link>
     </div>
   );

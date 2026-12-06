@@ -1,10 +1,18 @@
 export type Participant = { id: string; name: string };
+export type BlockedCircle = {
+  circle_hash: string;
+  created_at: string;
+  label: string;
+  draw_date: string | null;
+  participants: Participant[];
+};
 export type Group = {
   group_id: number;
   title: string;
   status: string;
   participants: Participant[];
   blocked_pairs?: string[][];
+  blocked_circles?: BlockedCircle[];
 };
 export type CreatedGroup = {
   group_id: number;
@@ -74,7 +82,7 @@ export const api = {
     userAId: string,
     userBId: string,
   ) =>
-    request<{ status: string }>(`/api/groups/${id}/block-pair`, {
+    request<{ status: string; message?: string }>(`/api/groups/${id}/block-pair`, {
       method: "POST",
       body: JSON.stringify({
         admin_token: token,
@@ -95,10 +103,21 @@ export const api = {
         body: JSON.stringify({ admin_token: token }),
       },
     ),
-  blockCircle: (id: string | undefined, token: string, userIds: string[]) =>
-    request<{ status: string }>(`/api/groups/${id}/block-circle`, {
+  blockCircle: (
+    id: string | undefined,
+    token: string,
+    userIds: string[],
+    label?: string,
+    drawDate?: string,
+  ) =>
+    request<{ status: string; message?: string }>(`/api/groups/${id}/block-circle`, {
       method: "POST",
-      body: JSON.stringify({ admin_token: token, user_ids: userIds }),
+      body: JSON.stringify({
+        admin_token: token,
+        user_ids: userIds,
+        label,
+        draw_date: drawDate,
+      }),
     }),
   removeParticipant: (
     id: string | undefined,

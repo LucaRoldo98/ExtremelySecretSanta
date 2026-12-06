@@ -1,22 +1,16 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { api } from "../api";
-import type { CreatedGroup } from "../api";
 import ErrorMessage from "../components/ErrorMessage";
 import CopyButton from "../components/CopyButton";
+import { useCreateGroup } from "../hooks";
 
 export default function HomePage() {
   const [title, setTitle] = useState("");
-  const [created, setCreated] = useState<CreatedGroup | null>(null);
-  const [error, setError] = useState("");
+  const createGroup = useCreateGroup();
 
   async function create(event) {
     event.preventDefault();
-    try {
-      setCreated(await api.createGroup(title));
-    } catch (caught) {
-      setError(caught.message);
-    }
+    createGroup.mutate(title);
   }
 
   return (
@@ -40,30 +34,32 @@ export default function HomePage() {
             placeholder="Friends 2026"
             required
           />
-          <ErrorMessage message={error} />
-          <button>Create group</button>
+          <ErrorMessage message={createGroup.error?.message || ""} />
+          <button disabled={createGroup.isPending}>
+            {createGroup.isPending ? "Creating…" : "Create group"}
+          </button>
         </form>
       </section>
-      {created && (
+      {createGroup.data && (
         <section className="panel success-panel">
-          <h2>{created.title} is ready</h2>
+          <h2>{createGroup.data.title} is ready</h2>
           <p>Save the admin link. It will not be shown again.</p>
           <div className="share-link">
-            <code>{`${window.location.origin}/admin/${created.group_id}?token=${created.admin_token}`}</code>
+            <code>{`${window.location.origin}/admin/${createGroup.data.group_id}?token=${createGroup.data.admin_token}`}</code>
             <CopyButton
-              value={`${window.location.origin}/admin/${created.group_id}?token=${created.admin_token}`}
+              value={`${window.location.origin}/admin/${createGroup.data.group_id}?token=${createGroup.data.admin_token}`}
             />
           </div>
           <p>Share this invite link with participants:</p>
           <div className="share-link">
-            <code>{`${window.location.origin}/groups/${created.group_id}?token=${created.invite_token}`}</code>
+            <code>{`${window.location.origin}/groups/${createGroup.data.group_id}?token=${createGroup.data.invite_token}`}</code>
             <CopyButton
-              value={`${window.location.origin}/groups/${created.group_id}?token=${created.invite_token}`}
+              value={`${window.location.origin}/groups/${createGroup.data.group_id}?token=${createGroup.data.invite_token}`}
             />
           </div>
           <Link
             className="button secondary"
-            to={`/admin/${created.group_id}?token=${created.admin_token}`}
+            to={`/admin/${createGroup.data.group_id}?token=${createGroup.data.admin_token}`}
           >
             Open admin page
           </Link>

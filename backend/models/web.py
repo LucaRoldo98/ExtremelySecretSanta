@@ -29,11 +29,21 @@ class PairRequest(AdminRequest):
 
 class BlockCircleRequest(AdminRequest):
     user_ids: list[str] = Field(min_length=2)
+    label: str | None = Field(default=None, max_length=150)
+    draw_date: str | None = Field(default=None, max_length=32)
 
 
 class ParticipantResponse(BaseModel):
     id: str
     name: str
+
+
+class BlockedCircleResponse(BaseModel):
+    circle_hash: str
+    created_at: str
+    label: str
+    draw_date: str | None
+    participants: list[ParticipantResponse]
 
 
 class CreateGroupResponse(BaseModel):
@@ -72,7 +82,9 @@ class AssignmentResponse(BaseModel):
 
 class AdminGroupResponse(GroupResponse):
     blocked_pairs: list[list[str]]
+    blocked_circles: list[BlockedCircleResponse]
 
 
 class StatusResponse(BaseModel):
     status: str
+    message: str | None = None

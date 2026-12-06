@@ -20,6 +20,8 @@ def session_from_dict(chat_id: int, raw: dict, title: str = "") -> Session:
             tuple(item.get("participant_ids", [])),
             tuple(User.from_dict(user) for user in item.get("users", [])),
             item.get("created_at", ""),
+            item.get("label", ""),
+            item.get("draw_date"),
         )
         for item in raw.get("history", [])
     ]

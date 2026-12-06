@@ -47,9 +47,9 @@ class SecretSantaService:
         self.sessions.save(session)
         return session
 
-    def block_circle(self, chat_id: int, users: list[User], title: str = "") -> Session:
+    def block_circle(self, chat_id: int, users: list[User], title: str = "", label: str | None = None, draw_date: str | None = None) -> Session:
         session = self.get_session(chat_id, title)
-        session.block_circle(users)
+        session.block_circle(users, label, draw_date)
         self.sessions.save(session)
         return session
 
