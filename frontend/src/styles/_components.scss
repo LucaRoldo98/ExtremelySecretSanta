@@ -1,0 +1,268 @@
+@use "tokens" as *;
+
+.status-badge {
+  display: inline-block;
+  padding: 0.15rem $space-3;
+  border-radius: $radius-pill;
+  font-size: $font-size-small;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  vertical-align: middle;
+}
+
+.status-open {
+  background: rgba($color-christmas-gold, 0.25);
+  color: $color-ink;
+}
+
+.status-active {
+  background: rgba($color-christmas-green, 0.16);
+  color: $color-christmas-green;
+}
+
+.participant-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    padding: $space-3 0;
+    border-bottom: 1px solid #eee9df;
+
+    &:last-child {
+      border-bottom: 0;
+    }
+  }
+}
+
+.user-id-table-wrapper {
+  overflow-x: auto;
+  margin-top: $space-4;
+}
+
+.user-id-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+
+  caption {
+    margin-bottom: $space-3;
+    color: $color-muted;
+    font-size: $font-size-small;
+    text-align: left;
+  }
+
+  th,
+  td {
+    padding: $space-3 $space-2;
+    border-bottom: 1px solid $color-border;
+  }
+
+  th {
+    color: $color-muted;
+    font-size: $font-size-small;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  td:last-child,
+  th:last-child {
+    text-align: right;
+  }
+}
+
+.admin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $space-3;
+  margin-top: $space-5;
+}
+
+.select-list {
+  display: grid;
+  gap: $space-2;
+  margin-top: $space-5;
+
+  label {
+    display: flex;
+    align-items: center;
+    gap: $space-3;
+    cursor: pointer;
+    padding: $space-3;
+    border: 1px solid transparent;
+    border-radius: $radius-small;
+    background: $color-background;
+    transition:
+      border-color 160ms ease,
+      background 160ms ease,
+      transform 160ms ease;
+
+    &:hover {
+      border-color: rgba($color-christmas-green, 0.35);
+      background: $color-surface-muted;
+      transform: translateX(2px);
+    }
+
+    &:has(input:checked) {
+      border-color: rgba($color-christmas-green, 0.45);
+      background: rgba($color-christmas-green, 0.1);
+    }
+
+    &:has(input:disabled) {
+      cursor: not-allowed;
+      opacity: 0.65;
+    }
+  }
+
+  input[type="checkbox"] {
+    appearance: none;
+    flex: 0 0 1.45rem;
+    width: 1.45rem;
+    height: 1.45rem;
+    margin: 0;
+    padding: 0;
+    border: 2px solid $color-christmas-green;
+    border-radius: 50%;
+    background:
+      radial-gradient(
+        circle at 35% 28%,
+        rgba(white, 0.8) 0 10%,
+        transparent 11%
+      ),
+      $color-surface;
+    box-shadow: 0 2px 6px rgba($color-christmas-green, 0.2);
+    cursor: pointer;
+    transition:
+      background 160ms ease,
+      border-color 160ms ease,
+      box-shadow 160ms ease,
+      transform 160ms ease;
+
+    &:checked {
+      border-color: $color-christmas-red;
+      background:
+        radial-gradient(
+          circle at 35% 28%,
+          rgba(white, 0.85) 0 10%,
+          transparent 11%
+        ),
+        $color-christmas-red;
+      box-shadow:
+        0 0 0.3rem rgba($color-christmas-red, 0.55),
+        0 0 0.9rem rgba($color-christmas-red, 0.22);
+      transform: scale(1.08);
+
+      &::after {
+        display: block;
+        color: white;
+        content: "✓";
+        font-size: 0.85rem;
+        font-weight: 800;
+        line-height: 1.1rem;
+        text-align: center;
+      }
+    }
+
+    &:focus-visible {
+      outline: 3px solid rgba($color-christmas-gold, 0.6);
+      outline-offset: 2px;
+    }
+
+    &:disabled {
+      cursor: not-allowed;
+    }
+  }
+
+  label:nth-child(3n) input[type="checkbox"] {
+    border-color: $color-christmas-gold;
+
+    &:checked {
+      border-color: $color-christmas-gold;
+      background:
+        radial-gradient(
+          circle at 35% 28%,
+          rgba(white, 0.85) 0 10%,
+          transparent 11%
+        ),
+        $color-christmas-gold;
+    }
+  }
+
+  label:nth-child(3n + 2) input[type="checkbox"] {
+    border-color: $color-christmas-blue;
+
+    &:checked {
+      border-color: $color-christmas-blue;
+      background:
+        radial-gradient(
+          circle at 35% 28%,
+          rgba(white, 0.85) 0 10%,
+          transparent 11%
+        ),
+        $color-christmas-blue;
+    }
+  }
+}
+
+.help-text {
+  color: $color-muted;
+  font-size: $font-size-small;
+}
+
+.share-link {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: $space-3;
+  margin: $space-3 0 $space-5;
+
+  code {
+    min-width: 0;
+    flex: 1;
+    overflow: hidden;
+    padding: $space-3;
+    border: 1px solid $color-border;
+    border-radius: $radius-small;
+    background: $color-background;
+    text-overflow: ellipsis;
+  }
+}
+
+.copy-button {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: $space-2;
+  padding: $space-3 $space-4;
+  border: 1px solid rgba($color-christmas-green, 0.35);
+  border-radius: $radius-small;
+  background: rgba($color-christmas-green, 0.1);
+  color: $color-christmas-green;
+  width: 100%;
+  font-weight: 750;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background 160ms ease,
+    transform 160ms ease;
+
+  &:hover,
+  &:focus-visible {
+    background: rgba($color-christmas-green, 0.18);
+    transform: translateY(-1px);
+  }
+
+  &:focus-visible {
+    outline: 2px solid $color-christmas-gold;
+    outline-offset: 2px;
+  }
+}
+
+@media (max-width: 560px) {
+  .share-link {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}

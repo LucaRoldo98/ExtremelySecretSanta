@@ -34,9 +34,19 @@ sessions = SqlAlchemySessionRepository(database)
 web_access = SqlAlchemyWebAccessRepository(database)
 service = SecretSantaService(sessions)
 app = FastAPI(title="Secret Santa")
+
+
+def configured_cors_origins() -> list[str]:
+    configured = os.environ.get(
+        "CORS_ORIGINS",
+        "http://localhost:5173,http://127.0.0.1:5173",
+    )
+    return [origin.strip().rstrip("/") for origin in configured.split(",") if origin.strip()]
+
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=os.environ.get("CORS_ORIGINS", "http://localhost:5173").split(","),
+    allow_origins=configured_cors_origins(),
     allow_credentials=True,
     allow_methods=["GET", "POST"],
     allow_headers=["*"],

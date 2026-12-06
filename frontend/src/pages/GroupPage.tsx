@@ -62,6 +62,7 @@ export default function GroupPage() {
         <span className="eyebrow">Secret Santa group</span>
         <h1>{group.title}</h1>
         <p>
+          <span className={`status-badge status-${group.status}`}>{group.status}</span>{" "}
           {group.status === "active"
             ? "The draw is active."
             : "Join before the administrator starts the draw."}
@@ -81,7 +82,7 @@ export default function GroupPage() {
         <section className="panel">
           <h2>Welcome, {access.name}</h2>
           <button onClick={getAssignment} disabled={group.status !== "active"}>
-            Show my assignment
+            🎁 Show my assignment
           </button>
           {assignment && <AssignmentCard assignment={assignment} />}
         </section>

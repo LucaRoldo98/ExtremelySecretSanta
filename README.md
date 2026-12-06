@@ -37,16 +37,20 @@ Incoming message logging is enabled by default. Set `LOG_INCOMING_MESSAGES=false
 The React frontend lives in `frontend/` and the FastAPI backend is `web_app.py`. Run them locally in two terminals:
 
 ```sh
+# Terminal 1: from the project root
 python3 -m pip install -r requirements-dev.txt
 alembic upgrade head
 uvicorn web_app:app --reload
 ```
 
 ```sh
+# Terminal 2: from the project root
 cd frontend
 npm install
 npm run dev
 ```
+
+The frontend should then be available at `http://localhost:5173` and the API at `http://localhost:8000`. For this local setup, no web-specific environment variables are required: the defaults already point to those addresses. Restart the Vite server after changing frontend environment variables.
 
 The backend uses SQLAlchemy repositories and SQLite. `JsonSessionStore` remains available for the Telegram bot, while the web app uses `SqlAlchemySessionRepository` and `SqlAlchemyWebAccessRepository`. The SQLite session state is normalized into relational tables for users, participants, circles, history, confirmations, blocked pairs, and custom messages. Alembic owns schema creation and upgrades; run the migration before starting the web app.
 
@@ -74,7 +78,36 @@ backend/
     web/        FastAPI application
 ```
 
-Set `VITE_API_URL` for the frontend when the API is not running on `http://localhost:8000`. Set `SQLITE_FILENAME` for the backend; the default is `data/secretsanta.sqlite3`.
+### Environment variables
+
+These are the supported variables. They are optional for the default local setup.
+
+| Variable | Used by | Default | Purpose |
+| --- | --- | --- | --- |
+| `TELEGRAM_BOT_TOKEN` | Telegram bot | none | Telegram bot token; required only by `secretSantaBot.py` |
+| `ASSIGNMENTS_FILENAME` | Telegram bot | `assignments.json` | JSON persistence file for Telegram sessions |
+| `SHOW_CIRCLE` | Telegram bot | `false` | Stores the participant order for debugging |
+| `LOG_INCOMING_MESSAGES` | Telegram bot | `true` | Logs received messages and commands |
+| `LOG_LEVEL` | Telegram bot | `INFO` | Log verbosity |
+| `SQLITE_FILENAME` | Web backend | `data/secretsanta.sqlite3` | SQLite database path |
+| `CORS_ORIGINS` | Web backend | `http://localhost:5173,http://127.0.0.1:5173` | Comma-separated frontend origins allowed by the API |
+| `VITE_API_URL` | Web frontend | `http://localhost:8000` | API base URL used by the browser |
+
+For example, when the frontend and backend are both local, run:
+
+```sh
+alembic upgrade head
+uvicorn web_app:app --reload
+```
+
+If the frontend is hosted elsewhere, configure both sides. The frontend needs the API URL at build/dev-server startup, and the backend needs the exact frontend origin:
+
+```sh
+export VITE_API_URL="https://api.example.com"
+export CORS_ORIGINS="https://www.example.com"
+```
+
+`VITE_API_URL` is read by Vite and is not a backend setting. `CORS_ORIGINS` accepts comma-separated values; spaces around commas are ignored. A `.env` file is not loaded by the Python backend automatically, so use `export` (or explicitly source your own environment file). Never commit secrets such as `TELEGRAM_BOT_TOKEN`.
 
 For deployment, connect the GitHub repository to a host such as Render. Deploy the backend as a Python web service with:
 

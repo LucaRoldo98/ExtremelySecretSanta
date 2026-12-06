@@ -4,6 +4,7 @@ import { api } from "../api";
 import type { Group } from "../api";
 import ErrorMessage from "../components/ErrorMessage";
 import ParticipantList from "../components/ParticipantList";
+import UserIdTable from "../components/UserIdTable";
 
 export default function AdminPage() {
   const { groupId } = useParams();
@@ -70,10 +71,13 @@ export default function AdminPage() {
       <section className="page-heading">
         <span className="eyebrow">Admin</span>
         <h1>{group.title}</h1>
-        <p>Status: {group.status}</p>
+        <p>
+          Status: <span className={`status-badge status-${group.status}`}>{group.status}</span>
+        </p>
       </section>
       <section className="panel">
         <h2>Participants</h2>
+        <UserIdTable participants={group.participants} />
         <ParticipantList
           participants={group.participants.map((participant) => ({
             ...participant,
@@ -82,14 +86,14 @@ export default function AdminPage() {
         />
         <div className="admin-actions">
           <button onClick={start} disabled={group.status === "active"}>
-            Start draw
+            🎄 Start draw
           </button>
           <button
             className="secondary"
             onClick={blockPair}
             disabled={selected.length !== 2 || group.status === "active"}
           >
-            Block selected pair
+            🎁 Block selected pair
           </button>
           <button
             className="secondary"
@@ -98,7 +102,7 @@ export default function AdminPage() {
               group.participants.length < 2 || group.status === "active"
             }
           >
-            Block displayed circle order
+            ✨ Block displayed circle order
           </button>
         </div>
         <p className="help-text">

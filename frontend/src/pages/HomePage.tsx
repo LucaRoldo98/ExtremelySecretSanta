@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { api } from "../api";
 import type { CreatedGroup } from "../api";
 import ErrorMessage from "../components/ErrorMessage";
+import CopyButton from "../components/CopyButton";
 
 export default function HomePage() {
   const [title, setTitle] = useState("");
@@ -22,7 +23,7 @@ export default function HomePage() {
     <div className="page narrow">
       <section className="hero">
         <span className="eyebrow">Draw with all your friends and family</span>
-        <h1>Secret Santa 🎅</h1>
+        <h1>Secret Santa 🎅🏻</h1>
         <p>
           Create a private group, invite your friends, and let the draw take
           care of itself, without anyone missing out on it just to organise.
@@ -47,9 +48,19 @@ export default function HomePage() {
         <section className="panel success-panel">
           <h2>{created.title} is ready</h2>
           <p>Save the admin link. It will not be shown again.</p>
-          <code>{`${window.location.origin}/admin/${created.group_id}?token=${created.admin_token}`}</code>
+          <div className="share-link">
+            <code>{`${window.location.origin}/admin/${created.group_id}?token=${created.admin_token}`}</code>
+            <CopyButton
+              value={`${window.location.origin}/admin/${created.group_id}?token=${created.admin_token}`}
+            />
+          </div>
           <p>Share this invite link with participants:</p>
-          <code>{`${window.location.origin}/groups/${created.group_id}?token=${created.invite_token}`}</code>
+          <div className="share-link">
+            <code>{`${window.location.origin}/groups/${created.group_id}?token=${created.invite_token}`}</code>
+            <CopyButton
+              value={`${window.location.origin}/groups/${created.group_id}?token=${created.invite_token}`}
+            />
+          </div>
           <Link
             className="button secondary"
             to={`/admin/${created.group_id}?token=${created.admin_token}`}
