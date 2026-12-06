@@ -8,6 +8,21 @@ export default function HomePage() {
   const [title, setTitle] = useState("");
   const createGroup = useCreateGroup();
 
+  const appBaseUrl = new URL(
+    import.meta.env.BASE_URL,
+    window.location.origin,
+  ).toString();
+
+  const createdGroup = createGroup.data;
+
+  const adminUrl = createdGroup
+    ? `${appBaseUrl}admin/${createdGroup.group_id}?token=${createdGroup.admin_token}`
+    : "";
+
+  const inviteUrl = createdGroup
+    ? `${appBaseUrl}groups/${createdGroup.group_id}?token=${createdGroup.invite_token}`
+    : "";
+
   async function create(event) {
     event.preventDefault();
     createGroup.mutate(title);
@@ -45,17 +60,13 @@ export default function HomePage() {
           <h2>{createGroup.data.title} is ready</h2>
           <p>Save the admin link. It will not be shown again.</p>
           <div className="share-link">
-            <code>{`${window.location.origin}/admin/${createGroup.data.group_id}?token=${createGroup.data.admin_token}`}</code>
-            <CopyButton
-              value={`${window.location.origin}/admin/${createGroup.data.group_id}?token=${createGroup.data.admin_token}`}
-            />
+            <code>{adminUrl}</code>
+            <CopyButton value={adminUrl} />
           </div>
           <p>Share this invite link with participants:</p>
           <div className="share-link">
-            <code>{`${window.location.origin}/groups/${createGroup.data.group_id}?token=${createGroup.data.invite_token}`}</code>
-            <CopyButton
-              value={`${window.location.origin}/groups/${createGroup.data.group_id}?token=${createGroup.data.invite_token}`}
-            />
+            <code>{inviteUrl}</code>
+            <CopyButton value={inviteUrl} />
           </div>
           <Link
             className="button secondary"
