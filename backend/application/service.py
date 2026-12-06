@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from backend.application.commands import MessageKey
+from backend.adapters.telegram.commands import MessageKey
 from backend.application.ports import MessageSender
 from backend.domain.models import Session, User
 from backend.repositories.repositories import SessionRepository
