@@ -302,3 +302,55 @@ def test_blocking_same_pair_twice_returns_already_blocked(client: TestClient):
         "status": "already_blocked",
         "message": "That pair was already blocked.",
     }
+
+
+def test_blocking_same_circle_twice_returns_already_blocked(client: TestClient):
+    group = create_group(client)
+    participants = [join_group(client, group, name) for name in ("Alice", "Bob", "Cara")]
+    circle = [participant["participant_id"] for participant in participants]
+    request = {
+        "admin_token": group["admin_token"],
+        "user_ids": circle,
+        "label": "Secret Santa 24, 12, 25",
+        "draw_date": "2025-12-24",
+    }
+
+    first = client.post(f"/api/groups/{group['group_id']}/block-circle", json=request)
+    second = client.post(f"/api/groups/{group['group_id']}/block-circle", json=request)
+
+    assert first.json() == {
+        "status": "blocked",
+        "message": "The circle was added to the blocked history.",
+    }
+    assert second.json() == {
+        "status": "already_blocked",
+        "message": "That circle was already blocked.",
+    }
+
+
+def test_admin_can_unblock_circle_before_draw(client: TestClient):
+    group = create_group(client)
+    participants = [join_group(client, group, name) for name in ("Alice", "Bob", "Cara")]
+    circle = [participant["participant_id"] for participant in participants]
+
+    blocked = client.post(
+        f"/api/groups/{group['group_id']}/block-circle",
+        json={"admin_token": group["admin_token"], "user_ids": circle},
+    )
+    assert blocked.status_code == 200
+    admin = client.get(
+        f"/api/groups/{group['group_id']}/admin",
+        params={"admin_token": group["admin_token"]},
+    )
+    circle_hash = admin.json()["blocked_circles"][0]["circle_hash"]
+
+    unblocked = client.request(
+        "DELETE",
+        f"/api/groups/{group['group_id']}/block-circle/{circle_hash}",
+        json={"admin_token": group["admin_token"]},
+    )
+
+    assert unblocked.json() == {
+        "status": "unblocked",
+        "message": "The blocked circle has been removed.",
+    }

@@ -1,6 +1,5 @@
 @use "tokens" as *;
 
-
 :root {
   color: $color-ink;
   background: $color-background;
@@ -134,6 +133,7 @@ button,
 
   h2 {
     margin-top: 0;
+    margin-bottom: 8px;
   }
 }
 
@@ -176,4 +176,3 @@ code {
     font-size: 2rem;
   }
 }
-

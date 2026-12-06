@@ -103,6 +103,14 @@ export const api = {
         body: JSON.stringify({ admin_token: token }),
       },
     ),
+  unblockCircle: (id: string | undefined, token: string, circleHash: string) =>
+    request<{ status: string; message?: string }>(
+      `/api/groups/${id}/block-circle/${circleHash}`,
+      {
+        method: "DELETE",
+        body: JSON.stringify({ admin_token: token }),
+      },
+    ),
   blockCircle: (
     id: string | undefined,
     token: string,

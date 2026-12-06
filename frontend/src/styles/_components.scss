@@ -21,6 +21,46 @@
   color: $color-christmas-green;
 }
 
+.draw-status-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: $space-5;
+  margin-top: $space-6;
+  padding: $space-5;
+  border: 1px solid rgba($color-christmas-gold, 0.45);
+  border-radius: $radius-medium;
+  background: rgba($color-christmas-gold, 0.12);
+
+  strong {
+    display: block;
+    color: $color-ink;
+    font-size: 1.05rem;
+  }
+
+  p {
+    margin: $space-2 0 0;
+    color: $color-muted;
+    font-size: $font-size-small;
+  }
+}
+
+.draw-status-active {
+  border-color: rgba($color-christmas-green, 0.42);
+  background: rgba($color-christmas-green, 0.12);
+}
+
+.draw-status-icon {
+  font-size: 1.8rem;
+  line-height: 1;
+}
+
+.locked-settings-note {
+  margin: $space-4 0 0;
+  color: $color-muted;
+  font-size: $font-size-small;
+  font-style: italic;
+}
+
 .participant-list {
   margin: 0;
   padding: 0;
@@ -87,6 +127,21 @@
   display: flex;
   flex-wrap: wrap;
   gap: $space-3;
+  margin-top: $space-5;
+}
+
+.finalize-panel {
+  border-color: rgba($color-christmas-green, 0.35);
+  background: linear-gradient(
+    135deg,
+    rgba($color-christmas-green, 0.08),
+    $color-surface 62%
+  );
+}
+
+.finalize-actions {
+  display: flex;
+  justify-content: flex-start;
   margin-top: $space-5;
 }
 
@@ -392,6 +447,13 @@
   small {
     color: $color-muted;
   }
+}
+
+.circle-history-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $space-3;
 }
 
 .select-list {

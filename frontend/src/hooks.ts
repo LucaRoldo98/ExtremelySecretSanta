@@ -70,6 +70,16 @@ export function useBlockCircle(groupId: string | undefined, token: string) {
   });
 }
 
+export function useUnblockCircle(groupId: string | undefined, token: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (circleHash: string) =>
+      api.unblockCircle(groupId, token, circleHash),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: ["admin-group", groupId, token] }),
+  });
+}
+
 export function useRemoveParticipant(groupId: string | undefined, token: string) {
   const queryClient = useQueryClient();
   return useMutation({

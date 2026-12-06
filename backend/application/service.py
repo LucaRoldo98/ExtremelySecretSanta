@@ -53,6 +53,12 @@ class SecretSantaService:
         self.sessions.save(session)
         return session
 
+    def unblock_circle(self, chat_id: int, circle_hash: str, title: str = "") -> Session:
+        session = self.get_session(chat_id, title)
+        session.unblock_circle(circle_hash)
+        self.sessions.save(session)
+        return session
+
     def block_pair(self, chat_id: int, user_a: User, user_b: User, title: str = "") -> Session:
         session = self.get_session(chat_id, title)
         session.block_pair(user_a, user_b)

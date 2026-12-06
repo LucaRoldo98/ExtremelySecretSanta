@@ -9,16 +9,13 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 
 from backend.application.service import SecretSantaService
-from backend.domain.models import CircleAlreadySeen, User
-from backend.repositories.database import Database
-from backend.repositories.repositories import DuplicateGroupName
-from backend.repositories.repositories_sqlalchemy import SqlAlchemySessionRepository, SqlAlchemyWebAccessRepository
+from backend.domain.models import Circle, CircleAlreadySeen, User
 from backend.models.web import (
     AdminGroupResponse,
     AdminRequest,
     AssignmentResponse,
-    BlockedCircleResponse,
     BlockCircleRequest,
+    BlockedCircleResponse,
     CreateGroupRequest,
     CreateGroupResponse,
     GroupResponse,
@@ -29,7 +26,12 @@ from backend.models.web import (
     StartGroupResponse,
     StatusResponse,
 )
-
+from backend.repositories.database import Database
+from backend.repositories.repositories import DuplicateGroupName
+from backend.repositories.repositories_sqlalchemy import (
+    SqlAlchemySessionRepository,
+    SqlAlchemyWebAccessRepository,
+)
 
 database = Database(os.environ.get("SQLITE_FILENAME", "data/secretsanta.sqlite3"))
 sessions = SqlAlchemySessionRepository(database)
@@ -258,6 +260,10 @@ def block_circle(group_id: int, request: BlockCircleRequest) -> StatusResponse:
     users_by_id = {user.id: user for user in session.participants}
     if len(set(user_ids)) != len(user_ids) or set(user_ids) != set(users_by_id):
         raise HTTPException(status_code=400, detail="The blocked circle must contain every participant exactly once, in gifting order.")
+    circle_hash = Circle(tuple(users_by_id[user_id] for user_id in user_ids)).hash
+    already_blocked = any(
+        history.circle_hash == circle_hash for history in session.history
+    )
     try:
         service.block_circle(
             group_id,
@@ -268,7 +274,28 @@ def block_circle(group_id: int, request: BlockCircleRequest) -> StatusResponse:
         )
     except (ValueError, RuntimeError) as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
+    if already_blocked:
+        return StatusResponse(
+            status="already_blocked",
+            message="That circle was already blocked.",
+        )
     return StatusResponse(
         status="blocked",
         message="The circle was added to the blocked history.",
+    )
+
+
+@app.delete("/api/groups/{group_id}/block-circle/{circle_hash}", response_model=StatusResponse, response_model_exclude_none=True)
+def unblock_circle(group_id: int, circle_hash: str, request: AdminRequest) -> StatusResponse:
+    require_token(group_id, request.admin_token, "admin")
+    group = group_or_404(group_id)
+    try:
+        service.unblock_circle(group_id, circle_hash, group.title)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return StatusResponse(
+        status="unblocked",
+        message="The blocked circle has been removed.",
     )

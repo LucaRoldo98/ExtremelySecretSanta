@@ -8,6 +8,7 @@ type BlockCircleModalProps = {
   blockedCircles: BlockedCircle[];
   onClose: () => void;
   onSubmit: (orderedIds: string[], label: string, drawDate: string) => void;
+  onUnblock: (circleHash: string) => void;
 };
 
 function circlePreview(participants: Participant[]) {
@@ -21,6 +22,7 @@ export default function BlockCircleModal({
   blockedCircles,
   onClose,
   onSubmit,
+  onUnblock,
 }: BlockCircleModalProps) {
   const [orderedParticipants, setOrderedParticipants] = useState(participants);
   const [activeView, setActiveView] = useState<"create" | "history">("create");
@@ -171,7 +173,16 @@ export default function BlockCircleModal({
           ) : (
             blockedCircles.map((circle, index) => (
               <article className="circle-history-card" key={circle.circle_hash}>
-                <strong>{circle.label || `Circle ${index + 1}`}</strong>
+                <div className="circle-history-heading">
+                  <strong>{circle.label || `Circle ${index + 1}`}</strong>
+                  <button
+                    className="table-action-button"
+                    type="button"
+                    onClick={() => onUnblock(circle.circle_hash)}
+                  >
+                    Unblock
+                  </button>
+                </div>
                 <p>{circlePreview(circle.participants)}</p>
                 <small>
                   Draw date: {circle.draw_date || "Unknown"} · Added: {new Date(circle.created_at).toLocaleString()}

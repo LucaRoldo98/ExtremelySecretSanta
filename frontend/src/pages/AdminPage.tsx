@@ -16,6 +16,7 @@ import {
   useRotateInviteToken,
   useStartGroup,
   useUnblockPair,
+  useUnblockCircle,
 } from "../hooks";
 
 export default function AdminPage() {
@@ -33,6 +34,7 @@ export default function AdminPage() {
   const rotateInviteToken = useRotateInviteToken(groupId, token);
   const blockPairMutation = useBlockPair(groupId, token);
   const unblockPairMutation = useUnblockPair(groupId, token);
+  const unblockCircleMutation = useUnblockCircle(groupId, token);
   const blockCircleMutation = useBlockCircle(groupId, token);
   const removeParticipantMutation = useRemoveParticipant(groupId, token);
   const group: Group | null = groupQuery.data || null;
@@ -86,7 +88,9 @@ export default function AdminPage() {
         label: label || undefined,
         drawDate: drawDate || undefined,
       });
-      setFeedback(response.message || "The circle was added to the blocked history.");
+      setFeedback(
+        response.message || "The circle was added to the blocked history.",
+      );
     } catch (caught) {
       setError(caught.message);
     }
@@ -95,6 +99,14 @@ export default function AdminPage() {
     try {
       await unblockPairMutation.mutateAsync({ firstId, secondId });
       setFeedback("The blocked pair has been removed.");
+    } catch (caught) {
+      setError(caught.message);
+    }
+  }
+  async function unblockCircle(circleHash: string) {
+    try {
+      const response = await unblockCircleMutation.mutateAsync(circleHash);
+      setFeedback(response.message || "The blocked circle has been removed.");
     } catch (caught) {
       setError(caught.message);
     }
@@ -134,6 +146,23 @@ export default function AdminPage() {
             {getStatusLabel(group.status)}
           </span>
         </p>
+        <div className={`draw-status-banner draw-status-${group.status}`}>
+          <span className="draw-status-icon" aria-hidden="true">
+            {group.status === "active" ? "🎁" : "🎄"}
+          </span>
+          <div>
+            <strong>
+              {group.status === "active"
+                ? "Assignments are ready"
+                : "The draw is not started yet"}
+            </strong>
+            <p>
+              {group.status === "active"
+                ? "Everyone can now open the participant page to reveal their Secret Santa assignment."
+                : "Keep inviting participants and configure pair or circle restrictions before starting."}
+            </p>
+          </div>
+        </div>
       </section>
       <section className="panel">
         <h2>Participants</h2>
@@ -146,31 +175,60 @@ export default function AdminPage() {
               : undefined
           }
         />
-        <div className="admin-actions">
-          <button onClick={start} disabled={group.status === "active"}>
-            🎄 Start draw
-          </button>
+      </section>
+      <section className="panel restriction-panel">
+        <h2>Gift restrictions</h2>
+        <p className="help-text">
+          Couples don't want to gift to each other also in a secret santa. We
+          got you covered. Configure pair restrictions or block a previous
+          year’s circle before the draw starts.
+        </p>
+        {group.status === "open" ? (
+          <div className="admin-actions">
+            <button
+              className="secondary"
+              onClick={() => setIsPairModalOpen(true)}
+            >
+              🎁 Block pair
+            </button>
+            <button
+              className="secondary"
+              onClick={() => setIsCircleModalOpen(true)}
+              disabled={group.participants.length < 2}
+            >
+              ✨ Block circle
+            </button>
+          </div>
+        ) : (
+          <p className="locked-settings-note">
+            Restrictions are locked because assignments have already been
+            created.
+          </p>
+        )}
+      </section>
+      <section className="panel finalize-panel">
+        <h2>
+          {group.status === "active"
+            ? "Secret Santa is ready"
+            : "Finalize the draw"}
+        </h2>
+        <p className="help-text">
+          {group.status === "active"
+            ? "Everyone can now open the participant page to reveal their assignment."
+            : `${group.participants.length} participant${group.participants.length === 1 ? " is" : "s are"} ready. Starting the draw creates the assignments and locks the restrictions.`}
+        </p>
+        <div className="finalize-actions">
           <button
-            className="secondary"
-            onClick={() => setIsPairModalOpen(true)}
-            disabled={group.status === "active"}
+            onClick={start}
+            disabled={group.status === "active" || startGroup.isPending}
           >
-            🎁 Block pair
-          </button>
-          <button
-            className="secondary"
-            onClick={() => setIsCircleModalOpen(true)}
-            disabled={
-              group.participants.length < 2 || group.status === "active"
-            }
-          >
-            ✨ Block circle
+            {group.status === "active"
+              ? "✅ Assignments are ready"
+              : startGroup.isPending
+                ? "Creating assignments…"
+                : "🎄 Start draw"}
           </button>
         </div>
-        <p className="help-text">
-          Want to avoid repeating past-year configurations? Arrange the circle
-          yourself and keep it out of future draws.
-        </p>
       </section>
       <section className="panel invite-panel">
         <h2>Participant invite</h2>
@@ -269,6 +327,7 @@ export default function AdminPage() {
         onSubmit={(orderedIds, label, drawDate) =>
           blockCircle(orderedIds, label, drawDate)
         }
+        onUnblock={unblockCircle}
       />
     </div>
   );

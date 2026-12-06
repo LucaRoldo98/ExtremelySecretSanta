@@ -203,6 +203,15 @@ class Session:
             return entry
         return next(entry for entry in self.history if entry.circle_hash == circle.hash)
 
+    def unblock_circle(self, circle_hash: str) -> None:
+        if self.started:
+            raise RuntimeError("Blocked circles cannot be changed after the draw has started.")
+        if circle_hash not in {entry.circle_hash for entry in self.history}:
+            raise ValueError("The blocked circle does not exist.")
+        self.history = [
+            entry for entry in self.history if entry.circle_hash != circle_hash
+        ]
+
     def block_pair(self, user_a: User, user_b: User) -> BlockedPair:
         if self.started:
             raise RuntimeError("The Secret Santa draw has already started.")
