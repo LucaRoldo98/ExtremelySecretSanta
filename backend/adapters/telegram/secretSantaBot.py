@@ -9,9 +9,9 @@ from telegram import BotCommand as TelegramBotCommand, Update
 from telegram.error import TelegramError
 from telegram.ext import ApplicationBuilder, CommandHandler, ContextTypes, MessageHandler, filters
 
-from backend.application.commands import BotCommand, MessageKey
+from backend.adapters.telegram import BotCommand, MessageKey
 from backend.application.service import SecretSantaService
-from backend.application.user_messages import custom_messages_for
+from backend.adapters.telegram import custom_messages_for
 from backend.domain.models import CircleAlreadySeen, User
 from backend.repositories.storage import JsonSessionStore
 from backend.adapters.telegram.telegram_adapter import TelegramMessageSender

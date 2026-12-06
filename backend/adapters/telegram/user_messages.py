@@ -1,6 +1,6 @@
 """User-specific message customization kept outside Telegram handlers."""
 
-from backend.application.commands import MessageKey
+from backend.adapters.telegram.commands import MessageKey
 
 
 DEFAULT_CUSTOM_MESSAGES: dict[str, dict[str, str]] = {

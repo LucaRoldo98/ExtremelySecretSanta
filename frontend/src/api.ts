@@ -82,14 +82,17 @@ export const api = {
     userAId: string,
     userBId: string,
   ) =>
-    request<{ status: string; message?: string }>(`/api/groups/${id}/block-pair`, {
-      method: "POST",
-      body: JSON.stringify({
-        admin_token: token,
-        user_a_id: userAId,
-        user_b_id: userBId,
-      }),
-    }),
+    request<{ status: string; message?: string }>(
+      `/api/groups/${id}/block-pair`,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          admin_token: token,
+          user_a_id: userAId,
+          user_b_id: userBId,
+        }),
+      },
+    ),
   unblockPair: (
     id: string | undefined,
     token: string,
@@ -118,15 +121,18 @@ export const api = {
     label?: string,
     drawDate?: string,
   ) =>
-    request<{ status: string; message?: string }>(`/api/groups/${id}/block-circle`, {
-      method: "POST",
-      body: JSON.stringify({
-        admin_token: token,
-        user_ids: userIds,
-        label,
-        draw_date: drawDate,
-      }),
-    }),
+    request<{ status: string; message?: string }>(
+      `/api/groups/${id}/block-circle`,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          admin_token: token,
+          user_ids: userIds,
+          label,
+          draw_date: drawDate,
+        }),
+      },
+    ),
   removeParticipant: (
     id: string | undefined,
     token: string,
