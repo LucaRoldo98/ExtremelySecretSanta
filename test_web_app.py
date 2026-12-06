@@ -68,10 +68,13 @@ def test_join_group_and_read_admin_participants(client: TestClient):
 
     assert response.status_code == 200
     assert response.json()["status"] == "open"
-    assert response.json()["participants"] == [
-        {"id": alice["participant_id"], "name": "Alice"},
-        {"id": bob["participant_id"], "name": "Bob"},
-    ]
+    assert sorted(response.json()["participants"], key=lambda item: item["name"]) == sorted(
+        [
+            {"id": alice["participant_id"], "name": "Alice"},
+            {"id": bob["participant_id"], "name": "Bob"},
+        ],
+        key=lambda item: item["name"],
+    )
 
 
 def test_block_pair_is_visible_and_applies_to_the_draw(client: TestClient):
@@ -184,3 +187,90 @@ def test_admin_and_participant_tokens_are_required(client: TestClient):
 
     assert no_admin_access.status_code == 403
     assert no_participant_access.status_code == 403
+
+
+def test_admin_can_remove_open_participant_for_rejoin(client: TestClient):
+    group = create_group(client)
+    participant = join_group(client, group, "Alice")
+
+    removed = client.request(
+        "DELETE",
+        f"/api/groups/{group['group_id']}/participants/{participant['participant_id']}",
+        json={"admin_token": group["admin_token"]},
+    )
+
+    assert removed.status_code == 200
+    admin = client.get(
+        f"/api/groups/{group['group_id']}/admin",
+        params={"admin_token": group["admin_token"]},
+    )
+    assert admin.json()["participants"] == []
+
+
+def test_admin_cannot_remove_participant_after_draw_starts(client: TestClient):
+    group = create_group(client)
+    participants = [join_group(client, group, name) for name in ("Alice", "Bob")]
+    started = client.post(
+        f"/api/groups/{group['group_id']}/start",
+        json={"admin_token": group["admin_token"]},
+    )
+    assert started.status_code == 200
+
+    removed = client.request(
+        "DELETE",
+        f"/api/groups/{group['group_id']}/participants/{participants[0]['participant_id']}",
+        json={"admin_token": group["admin_token"]},
+    )
+
+    assert removed.status_code == 409
+
+
+def test_admin_can_rotate_invite_token(client: TestClient):
+    group = create_group(client)
+
+    rotated = client.post(
+        f"/api/groups/{group['group_id']}/invite-token",
+        json={"admin_token": group["admin_token"]},
+    )
+
+    assert rotated.status_code == 200
+    new_invite_token = rotated.json()["invite_token"]
+    assert new_invite_token != group["invite_token"]
+    assert client.get(
+        f"/api/groups/{group['group_id']}",
+        params={"invite_token": group["invite_token"]},
+    ).status_code == 403
+    assert client.get(
+        f"/api/groups/{group['group_id']}",
+        params={"invite_token": new_invite_token},
+    ).status_code == 200
+
+
+def test_admin_can_unblock_pair_before_draw(client: TestClient):
+    group = create_group(client)
+    participants = [join_group(client, group, name) for name in ("Alice", "Bob", "Cara")]
+    first_id = participants[0]["participant_id"]
+    second_id = participants[1]["participant_id"]
+
+    blocked = client.post(
+        f"/api/groups/{group['group_id']}/block-pair",
+        json={
+            "admin_token": group["admin_token"],
+            "user_a_id": first_id,
+            "user_b_id": second_id,
+        },
+    )
+    assert blocked.status_code == 200
+
+    unblocked = client.request(
+        "DELETE",
+        f"/api/groups/{group['group_id']}/block-pair/{first_id}/{second_id}",
+        json={"admin_token": group["admin_token"]},
+    )
+    assert unblocked.status_code == 200
+
+    admin = client.get(
+        f"/api/groups/{group['group_id']}/admin",
+        params={"admin_token": group["admin_token"]},
+    )
+    assert admin.json()["blocked_pairs"] == []

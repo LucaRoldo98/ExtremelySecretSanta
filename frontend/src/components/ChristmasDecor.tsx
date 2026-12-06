@@ -4,6 +4,9 @@ const LIGHT_COUNT = 9;
 
 export default function ChristmasDecor() {
   const [isGiftOpen, setIsGiftOpen] = useState(false);
+  const [breakingLights, setBreakingLights] = useState<Set<number>>(
+    () => new Set(),
+  );
   const [litLights, setLitLights] = useState<Set<number>>(
     () => new Set(Array.from({ length: LIGHT_COUNT }, (_, index) => index)),
   );
@@ -25,8 +28,18 @@ export default function ChristmasDecor() {
   function toggleLight(index: number) {
     const previousSize = litLights.size;
     const next = new Set(litLights);
-    if (next.has(index)) next.delete(index);
-    else next.add(index);
+    const wasLit = next.has(index);
+    if (wasLit) {
+      next.delete(index);
+      setBreakingLights((current) => new Set(current).add(index));
+      window.setTimeout(() => {
+        setBreakingLights((current) => {
+          const remaining = new Set(current);
+          remaining.delete(index);
+          return remaining;
+        });
+      }, 520);
+    } else next.add(index);
 
     const reachedAllOff = next.size === 0 && previousSize !== 0;
     const completedFullCycle =
@@ -56,13 +69,15 @@ export default function ChristmasDecor() {
       <div className="light-strand">
         {Array.from({ length: LIGHT_COUNT }, (_, index) => (
           <button
-            className={`light${litLights.has(index) ? " is-lit" : ""}`}
             key={index}
             type="button"
             aria-label={`${litLights.has(index) ? "Turn off" : "Turn on"} Christmas light ${index + 1}`}
             aria-pressed={litLights.has(index)}
+            className={`light${litLights.has(index) ? " is-lit" : ""}${breakingLights.has(index) ? " is-breaking" : ""}`}
             onClick={() => toggleLight(index)}
-          />
+          >
+            <span className="light-cracks" aria-hidden="true" />
+          </button>
         ))}
       </div>
       <div className="sky-decoration" aria-hidden="true">

@@ -73,11 +73,67 @@
   }
 }
 
+.table-action-button {
+  padding: $space-2 $space-3;
+  border: 1px solid rgba($color-christmas-red, 0.35);
+  border-radius: $radius-small;
+  background: rgba($color-christmas-red, 0.08);
+  color: $color-christmas-red;
+  font-size: $font-size-small;
+  cursor: pointer;
+}
+
 .admin-actions {
   display: flex;
   flex-wrap: wrap;
   gap: $space-3;
   margin-top: $space-5;
+}
+
+.blocked-pairs {
+  margin-top: $space-6;
+  padding: $space-4;
+  border: 1px solid rgba($color-christmas-red, 0.22);
+  border-radius: $radius-small;
+  background: rgba($color-christmas-red, 0.06);
+
+  h3 {
+    margin: 0 0 $space-3;
+    color: $color-christmas-red;
+    font-size: 1rem;
+  }
+
+  ul {
+    display: grid;
+    gap: $space-2;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: $space-3;
+    color: $color-ink;
+    font-weight: 650;
+  }
+
+  .blocked-pair-names span {
+    padding: 0 $space-2;
+    color: $color-christmas-red;
+  }
+
+  .table-action-button {
+    flex: 0 0 auto;
+  }
+}
+
+.action-feedback {
+  margin: $space-4 0;
+  color: $color-christmas-green;
+  font-weight: 700;
 }
 
 .select-list {

@@ -1,10 +1,10 @@
-export type Participant = { id: number; name: string };
+export type Participant = { id: string; name: string };
 export type Group = {
   group_id: number;
   title: string;
   status: string;
   participants: Participant[];
-  blocked_pairs?: unknown[];
+  blocked_pairs?: string[][];
 };
 export type CreatedGroup = {
   group_id: number;
@@ -13,7 +13,7 @@ export type CreatedGroup = {
   admin_token: string;
 };
 export type ParticipantAccess = {
-  participant_id: number;
+  participant_id: string;
   participant_token: string;
   name: string;
 };
@@ -48,7 +48,7 @@ export const api = {
     }),
   getAssignment: (
     id: string | undefined,
-    participantId: number,
+    participantId: string,
     participantToken: string,
   ) =>
     request<Assignment>(
@@ -58,6 +58,11 @@ export const api = {
     request<Group>(
       `/api/groups/${id}/admin?admin_token=${encodeURIComponent(token)}`,
     ),
+  rotateInviteToken: (id: string | undefined, token: string) =>
+    request<{ invite_token: string }>(`/api/groups/${id}/invite-token`, {
+      method: "POST",
+      body: JSON.stringify({ admin_token: token }),
+    }),
   startGroup: (id: string | undefined, token: string) =>
     request<{ status: string }>(`/api/groups/${id}/start`, {
       method: "POST",
@@ -66,8 +71,8 @@ export const api = {
   blockPair: (
     id: string | undefined,
     token: string,
-    userAId: number,
-    userBId: number,
+    userAId: string,
+    userBId: string,
   ) =>
     request<{ status: string }>(`/api/groups/${id}/block-pair`, {
       method: "POST",
@@ -77,11 +82,36 @@ export const api = {
         user_b_id: userBId,
       }),
     }),
-  blockCircle: (id: string | undefined, token: string, userIds: number[]) =>
+  unblockPair: (
+    id: string | undefined,
+    token: string,
+    userAId: string,
+    userBId: string,
+  ) =>
+    request<{ status: string }>(
+      `/api/groups/${id}/block-pair/${userAId}/${userBId}`,
+      {
+        method: "DELETE",
+        body: JSON.stringify({ admin_token: token }),
+      },
+    ),
+  blockCircle: (id: string | undefined, token: string, userIds: string[]) =>
     request<{ status: string }>(`/api/groups/${id}/block-circle`, {
       method: "POST",
       body: JSON.stringify({ admin_token: token, user_ids: userIds }),
     }),
+  removeParticipant: (
+    id: string | undefined,
+    token: string,
+    participantId: string,
+  ) =>
+    request<{ status: string }>(
+      `/api/groups/${id}/participants/${participantId}`,
+      {
+        method: "DELETE",
+        body: JSON.stringify({ admin_token: token }),
+      },
+    ),
 };
 
 export function saveParticipantAccess(

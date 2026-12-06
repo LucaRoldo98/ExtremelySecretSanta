@@ -2,8 +2,10 @@ import type { Participant } from "../api";
 
 export default function UserIdTable({
   participants,
+  onRemove,
 }: {
   participants: Participant[];
+  onRemove?: (participant: Participant) => void;
 }) {
   return (
     <div className="user-id-table-wrapper">
@@ -13,6 +15,7 @@ export default function UserIdTable({
           <tr>
             <th scope="col">Username / name</th>
             <th scope="col">User ID</th>
+            {onRemove && <th scope="col">Recovery</th>}
           </tr>
         </thead>
         <tbody>
@@ -22,6 +25,17 @@ export default function UserIdTable({
               <td>
                 <code>{participant.id}</code>
               </td>
+              {onRemove && (
+                <td>
+                  <button
+                    className="table-action-button"
+                    type="button"
+                    onClick={() => onRemove(participant)}
+                  >
+                    Remove
+                  </button>
+                </td>
+              )}
             </tr>
           ))}
         </tbody>

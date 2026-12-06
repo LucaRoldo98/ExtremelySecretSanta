@@ -23,16 +23,16 @@ class AdminRequest(BaseModel):
 
 
 class PairRequest(AdminRequest):
-    user_a_id: int
-    user_b_id: int
+    user_a_id: str
+    user_b_id: str
 
 
 class BlockCircleRequest(AdminRequest):
-    user_ids: list[int] = Field(min_length=2)
+    user_ids: list[str] = Field(min_length=2)
 
 
 class ParticipantResponse(BaseModel):
-    id: int
+    id: str
     name: str
 
 
@@ -43,6 +43,10 @@ class CreateGroupResponse(BaseModel):
     admin_token: str
 
 
+class InviteTokenResponse(BaseModel):
+    invite_token: str
+
+
 class GroupResponse(BaseModel):
     group_id: int
     title: str
@@ -51,7 +55,7 @@ class GroupResponse(BaseModel):
 
 
 class ParticipantAccessResponse(BaseModel):
-    participant_id: int
+    participant_id: str
     participant_token: str
     name: str
 
@@ -67,7 +71,7 @@ class AssignmentResponse(BaseModel):
 
 
 class AdminGroupResponse(GroupResponse):
-    blocked_pairs: list[list[int]]
+    blocked_pairs: list[list[str]]
 
 
 class StatusResponse(BaseModel):

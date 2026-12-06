@@ -212,6 +212,56 @@
         0 0 1.45rem rgba($color-christmas-green, 0.2);
     }
   }
+
+  &.is-breaking {
+    animation: light-break 520ms ease-out both;
+
+    .light-cracks {
+      animation: show-cracks 520ms ease-out both;
+    }
+  }
+}
+
+.light-cracks {
+  position: absolute;
+  z-index: 3;
+  inset: -0.35rem;
+  background: url("/assets/light-cracks.svg") center / contain no-repeat;
+  opacity: 0;
+  pointer-events: none;
+}
+
+@keyframes light-break {
+  0%,
+  100% {
+    transform: translateX(0) rotate(0);
+  }
+
+  20% {
+    transform: translateX(-0.12rem) rotate(-8deg);
+  }
+
+  40% {
+    transform: translateX(0.12rem) rotate(8deg);
+  }
+
+  60% {
+    transform: translateX(-0.08rem) rotate(-4deg);
+  }
+}
+
+@keyframes show-cracks {
+  0%,
+  100% {
+    opacity: 0;
+    transform: scale(0.65);
+  }
+
+  25%,
+  75% {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
 .santa-ride {
@@ -703,6 +753,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .light,
+  .light-cracks,
   .snowflake,
   .gift-lid,
   .gift-bow,

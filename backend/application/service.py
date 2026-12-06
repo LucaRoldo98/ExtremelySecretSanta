@@ -29,6 +29,12 @@ class SecretSantaService:
         self.sessions.save(session)
         return session
 
+    def remove_participant(self, chat_id: int, user_id: int, title: str = "") -> Session:
+        session = self.get_session(chat_id, title)
+        session.remove_participant(user_id)
+        self.sessions.save(session)
+        return session
+
     def start(self, chat_id: int, title: str = "") -> Session:
         session = self.get_session(chat_id, title)
         session.start()
@@ -50,6 +56,12 @@ class SecretSantaService:
     def block_pair(self, chat_id: int, user_a: User, user_b: User, title: str = "") -> Session:
         session = self.get_session(chat_id, title)
         session.block_pair(user_a, user_b)
+        self.sessions.save(session)
+        return session
+
+    def unblock_pair(self, chat_id: int, user_a_id: int, user_b_id: int, title: str = "") -> Session:
+        session = self.get_session(chat_id, title)
+        session.unblock_pair(user_a_id, user_b_id)
         self.sessions.save(session)
         return session
 

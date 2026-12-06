@@ -6,6 +6,7 @@ import AssignmentCard from "../components/AssignmentCard";
 import ErrorMessage from "../components/ErrorMessage";
 import JoinForm from "../components/JoinForm";
 import ParticipantList from "../components/ParticipantList";
+import { getStatusLabel } from "../status";
 
 export default function GroupPage() {
   const { groupId } = useParams();
@@ -62,7 +63,7 @@ export default function GroupPage() {
         <span className="eyebrow">Secret Santa group</span>
         <h1>{group.title}</h1>
         <p>
-          <span className={`status-badge status-${group.status}`}>{group.status}</span>{" "}
+          <span className={`status-badge status-${group.status}`}>{getStatusLabel(group.status)}</span>{" "}
           {group.status === "active"
             ? "The draw is active."
             : "Join before the administrator starts the draw."}

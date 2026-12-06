@@ -65,6 +65,48 @@ For a new database, use `alembic upgrade head` instead. The normalization migrat
 
 The frontend is written in TypeScript, with typed API models and separate pages, components, and SCSS styling.
 
+### Recovering a lost admin link
+
+Admin tokens are stored only as one-way hashes, so a lost admin URL cannot be recovered from the database. You can securely rotate the token and print a new admin URL instead:
+
+```sh
+python3 -m backend.cli rotate-admin-token <group-id>
+```
+
+The command uses `SQLITE_FILENAME` (default: `data/secretsanta.sqlite3`), invalidates the old admin URL, and prints the new URL once. If the frontend is not running at the default local URL, provide its base URL explicitly:
+
+```sh
+python3 -m backend.cli rotate-admin-token 12 --base-url "https://santa.example.com"
+```
+
+The database must already have been migrated with `alembic upgrade head`.
+
+If the participant invite link was lost, rotate it with:
+
+```sh
+python3 -m backend.cli rotate-invite-token <group-id>
+```
+
+This invalidates the previous invite URL and prints a new one. Participants who lost their browser data can be removed from the admin page while the group is still open, then join again through the current invite link. Removing participants is intentionally disabled after the draw starts because it would invalidate existing assignments.
+
+Blocked pairs can be unblocked from the admin page while the group is still open. Pair constraints become immutable once the draw starts.
+
+For quick local frontend testing, create an open group with four dummy participants:
+
+```sh
+python3 -m backend.cli setup-dummy-group "UI Test Group" 8
+```
+
+The final argument controls the number of participants. They are named `user0`, `user1`, `user2`, and so on. The command prints an admin URL and an invite URL. The group starts in the open state, so you can test participant removal, pair blocking, circle blocking, and starting the draw. It uses the configured `SQLITE_FILENAME` database and refuses duplicate group names.
+
+To inspect the current assignment circle as the maintainer, without exposing it through the web app, run:
+
+```sh
+python3 -m backend.cli show-assignments <group-id>
+```
+
+This prints each giver and recipient, the circle hash, and a validation result. The validation checks that no blocked pair is used and that the current circle has not already appeared in the session history.
+
 Backend layout:
 
 ```text
@@ -76,6 +118,8 @@ backend/
   adapters/
     telegram/   Telegram bot and message sender
     web/        FastAPI application
+
+The SQL query for directly inspecting the current circle is stored in `queries/assigned_circle.sql`.
 ```
 
 ### Environment variables
@@ -90,6 +134,7 @@ These are the supported variables. They are optional for the default local setup
 | `LOG_INCOMING_MESSAGES` | Telegram bot | `true` | Logs received messages and commands |
 | `LOG_LEVEL` | Telegram bot | `INFO` | Log verbosity |
 | `SQLITE_FILENAME` | Web backend | `data/secretsanta.sqlite3` | SQLite database path |
+| `WEB_BASE_URL` | Maintenance CLI | `http://localhost:5173` | Frontend base URL used by token-recovery links |
 | `CORS_ORIGINS` | Web backend | `http://localhost:5173,http://127.0.0.1:5173` | Comma-separated frontend origins allowed by the API |
 | `VITE_API_URL` | Web frontend | `http://localhost:8000` | API base URL used by the browser |
 

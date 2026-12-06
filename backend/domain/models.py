@@ -148,6 +148,19 @@ class Session:
         if user.id not in {participant.id for participant in self.participants}:
             self.participants.append(user)
 
+    def remove_participant(self, user_id: int) -> None:
+        if self.started:
+            raise RuntimeError("Participants cannot be removed after the draw has started.")
+        if user_id not in {participant.id for participant in self.participants}:
+            raise ValueError("The participant does not belong to this session.")
+        self.participants = [participant for participant in self.participants if participant.id != user_id]
+        self.blocked_pairs = [
+            pair
+            for pair in self.blocked_pairs
+            if user_id not in {pair.user_a_id, pair.user_b_id}
+        ]
+        self.confirmations.pop(user_id, None)
+
     def start(self, rng: random.Random | None = None) -> Circle:
         if self.started:
             raise RuntimeError("This Secret Santa session has already started.")
@@ -179,6 +192,14 @@ class Session:
         if pair.key not in {existing.key for existing in self.blocked_pairs}:
             self.blocked_pairs.append(pair)
         return pair
+
+    def unblock_pair(self, user_a_id: int, user_b_id: int) -> None:
+        if self.started:
+            raise RuntimeError("Blocked pairs cannot be changed after the draw has started.")
+        pair_key = frozenset((user_a_id, user_b_id))
+        if pair_key not in {pair.key for pair in self.blocked_pairs}:
+            raise ValueError("The blocked pair does not exist.")
+        self.blocked_pairs = [pair for pair in self.blocked_pairs if pair.key != pair_key]
 
     def new_session(self) -> "Session":
         # Carry the previous roster forward; members can still use /join to add

@@ -184,6 +184,26 @@ class SqlAlchemyWebAccessRepository(WebAccessRepository):
             record = db.get(WebGroupRecord, group_id)
             return WebGroup(record.id, record.title) if record else None
 
+    def rotate_admin_token(self, group_id: int) -> str:
+        token = secrets.token_urlsafe(32)
+        with self.database.session() as db:
+            record = db.get(WebGroupRecord, group_id)
+            if record is None:
+                raise ValueError(f"No web group exists with ID {group_id}.")
+            record.admin_token_hash = _hash_token(token)
+            db.commit()
+        return token
+
+    def rotate_invite_token(self, group_id: int) -> str:
+        token = secrets.token_urlsafe(24)
+        with self.database.session() as db:
+            record = db.get(WebGroupRecord, group_id)
+            if record is None:
+                raise ValueError(f"No web group exists with ID {group_id}.")
+            record.invite_token_hash = _hash_token(token)
+            db.commit()
+        return token
+
     def verify_group_token(self, group_id: int, token: str, kind: str) -> bool:
         if kind not in {"invite", "admin"}:
             return False

@@ -21,6 +21,7 @@ from backend.models.web import (
     CreateGroupRequest,
     CreateGroupResponse,
     GroupResponse,
+    InviteTokenResponse,
     JoinRequest,
     PairRequest,
     ParticipantAccessResponse,
@@ -48,7 +49,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=configured_cors_origins(),
     allow_credentials=True,
-    allow_methods=["GET", "POST"],
+    allow_methods=["DELETE", "GET", "POST"],
     allow_headers=["*"],
 )
 
@@ -93,7 +94,7 @@ def get_group(group_id: int, invite_token: str = Query(...)) -> GroupResponse:
         group_id=group_id,
         title=session.group.title,
         status=session.status.value,
-        participants=[{"id": user.id, "name": user.display_name} for user in session.participants],
+        participants=[{"id": str(user.id), "name": user.display_name} for user in session.participants],
     )
 
 
@@ -114,7 +115,23 @@ def join_group(group_id: int, request: JoinRequest) -> ParticipantAccessResponse
         except RuntimeError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
     participant_token = web_access.create_participant_token(group_id, user.id)
-    return ParticipantAccessResponse(participant_id=user.id, participant_token=participant_token, name=user.display_name)
+    return ParticipantAccessResponse(participant_id=str(user.id), participant_token=participant_token, name=user.display_name)
+
+
+@app.delete("/api/groups/{group_id}/participants/{participant_id}", response_model=StatusResponse)
+def remove_participant(group_id: int, participant_id: int, request: AdminRequest) -> StatusResponse:
+    require_token(group_id, request.admin_token, "admin")
+    group = group_or_404(group_id)
+    session = service.get_session(group_id, group.title)
+    if session.started:
+        raise HTTPException(status_code=409, detail="Participants cannot be removed after the draw has started")
+    if not any(user.id == participant_id for user in session.participants):
+        raise HTTPException(status_code=404, detail="Participant not found")
+    try:
+        service.remove_participant(group_id, participant_id, group.title)
+    except (ValueError, RuntimeError) as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return StatusResponse(status="removed")
 
 
 @app.post("/api/groups/{group_id}/start", response_model=StartGroupResponse)
@@ -150,17 +167,32 @@ def admin_group(group_id: int, admin_token: str = Query(...)) -> AdminGroupRespo
         group_id=group_id,
         title=session.group.title,
         status=session.status.value,
-        participants=[{"id": user.id, "name": user.display_name} for user in session.participants],
-        blocked_pairs=[pair.to_dict() for pair in session.blocked_pairs],
+        participants=[{"id": str(user.id), "name": user.display_name} for user in session.participants],
+        blocked_pairs=[[str(user_id) for user_id in pair.to_dict()] for pair in session.blocked_pairs],
     )
+
+
+@app.post("/api/groups/{group_id}/invite-token", response_model=InviteTokenResponse)
+def rotate_invite_token(group_id: int, request: AdminRequest) -> InviteTokenResponse:
+    require_token(group_id, request.admin_token, "admin")
+    try:
+        token = web_access.rotate_invite_token(group_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return InviteTokenResponse(invite_token=token)
 
 
 @app.post("/api/groups/{group_id}/block-pair", response_model=StatusResponse)
 def block_pair(group_id: int, request: PairRequest) -> StatusResponse:
     require_token(group_id, request.admin_token, "admin")
     session = service.get_session(group_id, group_or_404(group_id).title)
-    user_a = next((user for user in session.participants if user.id == request.user_a_id), None)
-    user_b = next((user for user in session.participants if user.id == request.user_b_id), None)
+    try:
+        user_a_id = int(request.user_a_id)
+        user_b_id = int(request.user_b_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="Participant IDs must be numeric strings") from exc
+    user_a = next((user for user in session.participants if user.id == user_a_id), None)
+    user_b = next((user for user in session.participants if user.id == user_b_id), None)
     if user_a is None or user_b is None:
         raise HTTPException(status_code=404, detail="Both participants must exist")
     try:
@@ -170,15 +202,37 @@ def block_pair(group_id: int, request: PairRequest) -> StatusResponse:
     return StatusResponse(status="blocked")
 
 
+@app.delete("/api/groups/{group_id}/block-pair/{user_a_id}/{user_b_id}", response_model=StatusResponse)
+def unblock_pair(group_id: int, user_a_id: str, user_b_id: str, request: AdminRequest) -> StatusResponse:
+    require_token(group_id, request.admin_token, "admin")
+    group = group_or_404(group_id)
+    try:
+        user_a = int(user_a_id)
+        user_b = int(user_b_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="Participant IDs must be numeric strings") from exc
+    try:
+        service.unblock_pair(group_id, user_a, user_b, group.title)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return StatusResponse(status="unblocked")
+
+
 @app.post("/api/groups/{group_id}/block-circle", response_model=StatusResponse)
 def block_circle(group_id: int, request: BlockCircleRequest) -> StatusResponse:
     require_token(group_id, request.admin_token, "admin")
     session = service.get_session(group_id, group_or_404(group_id).title)
+    try:
+        user_ids = [int(user_id) for user_id in request.user_ids]
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="Participant IDs must be numeric strings") from exc
     users_by_id = {user.id: user for user in session.participants}
-    if len(set(request.user_ids)) != len(request.user_ids) or set(request.user_ids) != set(users_by_id):
+    if len(set(user_ids)) != len(user_ids) or set(user_ids) != set(users_by_id):
         raise HTTPException(status_code=400, detail="The blocked circle must contain every participant exactly once, in gifting order.")
     try:
-        service.block_circle(group_id, [users_by_id[user_id] for user_id in request.user_ids], session.group.title)
+        service.block_circle(group_id, [users_by_id[user_id] for user_id in user_ids], session.group.title)
     except (ValueError, RuntimeError) as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     return StatusResponse(status="blocked")
