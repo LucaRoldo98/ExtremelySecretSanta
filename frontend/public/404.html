@@ -1,0 +1,27 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Redirecting...</title>
+    <script>
+      (function () {
+        var base = "/ExtremelySecretSanta";
+        var path = window.location.pathname;
+        var route = path.startsWith(base) ? path.slice(base.length) : path;
+
+        window.location.replace(
+          base +
+            "/?p=" +
+            encodeURIComponent(route) +
+            "&q=" +
+            encodeURIComponent(window.location.search) +
+            "&h=" +
+            encodeURIComponent(window.location.hash),
+        );
+      })();
+    </script>
+  </head>
+  <body>
+    Redirecting...
+  </body>
+</html>

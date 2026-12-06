@@ -5,6 +5,23 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Secret Santa</title>
     <link rel="icon" type="image/x-icon" href="%BASE_URL%favicon.ico" />
+    <script>
+      (function () {
+        var params = new URLSearchParams(window.location.search);
+        var path = params.get("p");
+
+        if (path !== null) {
+          var query = params.get("q") || "";
+          var hash = params.get("h") || "";
+
+          window.history.replaceState(
+            null,
+            "",
+            "/ExtremelySecretSanta" + path + query + hash,
+          );
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

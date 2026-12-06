@@ -71,6 +71,8 @@ export default function HomePage() {
           <Link
             className="button secondary"
             to={`/admin/${createGroup.data.group_id}?token=${createGroup.data.admin_token}`}
+            target="_blank"
+            rel="noopener noreferrer"
           >
             Open admin page
           </Link>
