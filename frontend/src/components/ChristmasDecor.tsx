@@ -102,8 +102,8 @@ export default function ChristmasDecor() {
             <div className="santa-rider-motion">
               <img
                 className="santa-rider"
-                src="/assets/santa-renindeer-clean.png"
-                alt=""
+                src={`${import.meta.env.BASE_URL}assets/santa-renindeer-clean.png`}
+                alt="Santa"
               />
             </div>
             <span className="snow-shower">
@@ -119,7 +119,11 @@ export default function ChristmasDecor() {
       {litLights.size === 0 && (
         <div className="grinch-event" key={grinchKey} aria-hidden="true">
           <div className="grinch-dim" />
-          <img className="grinch-peek" src="/assets/grinch.png" alt="" />
+          <img
+            className="grinch-peek"
+            src={`${import.meta.env.BASE_URL}assets/grinch.png`}
+            alt="The grinch"
+          />
         </div>
       )}
       <div className="snowfall" aria-hidden="true">
